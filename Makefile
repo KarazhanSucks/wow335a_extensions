@@ -34,6 +34,7 @@ all:
 	$(MAKE) -C plugins/global_wtf all
 	$(MAKE) -C plugins/mail_fix all
 	$(MAKE) -C plugins/billy_fixes all
+	$(MAKE) -C plugins/deep_trace all
 
 dist: $(addprefix dist-,$(ARCHS))
 
@@ -43,6 +44,11 @@ dist: $(addprefix dist-,$(ARCHS))
 # instructions say (usually the game root).
 dist-x86:
 	$(MAKE) -C loaders/x86 all
+	@for m in plugins/*/Makefile; do \
+		if [ -f "$$m" ] && grep -qE '^x86:' "$$m"; then \
+			$(MAKE) -C "$$(dirname "$$m")" x86 || exit 1; \
+		fi; \
+	done
 	rm -rf dist/x86
 	mkdir -p dist/x86/plugins
 	cp loaders/x86/bin/version.dll dist/x86/
@@ -57,7 +63,14 @@ dist-x86:
 dist-x64:
 	$(MAKE) -C loaders/x64 all
 	@for m in plugins/*/Makefile; do \
-		if [ -f "$$m" ]; then $(MAKE) -C "$$(dirname "$$m")" all; fi; \
+		if [ -f "$$m" ]; then \
+			d="$$(dirname "$$m")"; \
+			if grep -qE '^x64:' "$$m"; then \
+				$(MAKE) -C "$$d" x64 || exit 1; \
+			else \
+				$(MAKE) -C "$$d" all || exit 1; \
+			fi; \
+		fi; \
 	done
 	rm -rf dist/x64
 	mkdir -p dist/x64/plugins
@@ -73,4 +86,5 @@ clean:
 	$(MAKE) -C plugins/global_wtf clean
 	$(MAKE) -C plugins/mail_fix clean
 	$(MAKE) -C plugins/billy_fixes clean
+	$(MAKE) -C plugins/deep_trace clean
 	rm -rf dist

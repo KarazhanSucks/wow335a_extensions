@@ -47,6 +47,15 @@ reimplemented as signature-located in-memory writes for the 64-bit client;
 only the 64-bit plugin DLL is included here. See
 [`docs/plugins/billy_fixes.md`](docs/plugins/billy_fixes.md).
 
+## Plugin (deep_trace)
+
+The `plugins/deep_trace` plugin combines the earlier 32-bit passive execution
+tracer (`deep_trace.dll`, built for the stock 3.3.5a client) with its 64-bit
+counterpart (`deep_trace_64.dll`, reimplemented with signature-resolved sites
+for 64-bit clients), both developed for the client-side Warden and disconnect
+investigations. Both architectures are maintained here from version 0.1.0.
+See [`docs/plugins/deep_trace.md`](docs/plugins/deep_trace.md).
+
 ## License
 
 This repository's own code and documentation are released under the WTFPL+

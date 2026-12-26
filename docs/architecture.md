@@ -13,14 +13,16 @@ wow335a_extensions/
 │   ├── loaders/x64.md       # x64 loader implementation reference
 │   ├── plugins/global_wtf.md # global_wtf plugin implementation reference
 │   ├── plugins/mail_fix.md  # mail_fix plugin implementation reference
-│   └── plugins/billy_fixes.md # billy_fixes plugin implementation reference
+│   ├── plugins/billy_fixes.md # billy_fixes plugin implementation reference
+│   └── plugins/deep_trace.md # deep_trace plugin implementation reference (x86 + x64)
 ├── loaders/
 │   ├── x86/                 # 32-bit client loader (version.dll proxy + plugin manifest)
 │   └── x64/                 # 64-bit client loader (VCRUNTIME140_1.dll proxy + plugin manifest)
 ├── plugins/
 │   ├── global_wtf/          # 64-bit-only plugin: shared WTF\Account\global SavedVariables
 │   ├── mail_fix/            # 64-bit-only plugin: removes the mailbox refresh throttle
-│   └── billy_fixes/         # 64-bit-only plugin: Billy Hoyle's default patch set
+│   ├── billy_fixes/         # 64-bit-only plugin: Billy Hoyle's default patch set
+│   └── deep_trace/          # dual-arch plugin: passive execution tracer (x86 + x64)
 ├── Makefile                 # top-level build + dist/ staging
 ├── .github/workflows/       # CI
 ├── CHANGELOG.md             # component versions and changes
@@ -101,6 +103,13 @@ plugins/<name>/
 A plugin may also emit `<name>.ini` (its own settings; the plugin locates
 it next to its DLL) into the same `bin/<arch>/` directory.
 
+A plugin that supports both architectures keeps one shared version header and
+per-architecture source trees (`src/x86/` and `src/x64/`), builds `bin/x86/`
+and `bin/x64/`, and exposes `all`, `x86` and `x64` Makefile targets so
+architecture-specific builds (and CI jobs) only need the matching toolchain.
+The 64-bit DLL, ini and log folder carry a `_64` suffix so both architectures
+can share one game folder.
+
 Current plugins:
 
 - `plugins/global_wtf/` — **64-bit only** (`bin/x64/global_wtf_64.dll`).
@@ -118,10 +127,19 @@ Current plugins:
   byte-write fixes, each with its own `[Fixes]` switch; loaded by `loaders/x64`
   via `plugins_64.ini`. Reference:
   [`plugins/billy_fixes.md`](plugins/billy_fixes.md).
+- `plugins/deep_trace/` — **both architectures**: `bin/x86/deep_trace.dll` +
+  `deep_trace.ini` loaded by `loaders/x86` via `plugins.ini`, and
+  `bin/x64/deep_trace_64.dll` + `deep_trace_64.ini` loaded by `loaders/x64`
+  via `plugins_64.ini`. Passive execution tracer (allocation, thread, module,
+  socket, handler-table, Warden-state, disconnect snapshot, freeze watchdog and
+  async-read tracing); the x86 build uses the verified stock 3.3.5a addresses
+  and the x64 build resolves its sites by signature. Reference:
+  [`plugins/deep_trace.md`](plugins/deep_trace.md).
 
 Plugin versions live in each plugin's `src/<name>_version.h`, are printed in
 the first line of the plugin's own log (`global_wtf_64.log` /
-`mail_fix_64.log` / `billy_fixes_64.log`) and recorded in `CHANGELOG.md`.
+`mail_fix_64.log` / `billy_fixes_64.log` / `deep_trace.log` /
+`deep_trace_64.log`) and recorded in `CHANGELOG.md`.
 
 ### Deployment
 
@@ -156,11 +174,13 @@ Deploying means copying the contents of `dist/x86/` over the game folder
 (overwriting `version.dll` / `plugins.ini`), or letting a release zip do
 the same. First-party plugins live under `plugins/` and are referenced in
 `plugins.ini` with relative paths such as
-`my_plugin = plugins\my_plugin.dll`; x64 first-party plugins go under
+`my_plugin = plugins\my_plugin.dll` (the 32-bit tracer is
+`deep_trace = plugins\deep_trace.dll`); x64 first-party plugins go under
 `plugins/` as well and are referenced in `plugins_64.ini` with relative
 paths such as `global_wtf = plugins\global_wtf_64.dll`,
-`mail_fix = plugins\mail_fix_64.dll` or
-`billy_fixes = plugins\billy_fixes_64.dll` (the x64 loader uses
+`mail_fix = plugins\mail_fix_64.dll`,
+`billy_fixes = plugins\billy_fixes_64.dll` or
+`deep_trace = plugins\deep_trace_64.dll` (the x64 loader uses
 `SetCurrentDirectoryA`/`SetDllDirectoryA` to the game folder rather than
 `LOAD_WITH_ALTERED_SEARCH_PATH`). A folder shared by the 32-bit and 64-bit
 clients holds both proxies and both manifests; Windows maps only the proxy
@@ -195,10 +215,12 @@ Rules that keep this simple:
   its `src/<name>_version.h` (e.g.
   `plugins/global_wtf/src/global_wtf_version.h`,
   `plugins/mail_fix/src/mail_fix_version.h`,
-  `plugins/billy_fixes/src/billy_fixes_version.h`); each is logged in the
-  first line of its own log (`dll_loader.log` / `dll_loader_64.log` /
-  `global_wtf_64.log` / `mail_fix_64.log` / `billy_fixes_64.log`) and
-  recorded in `CHANGELOG.md`.
+  `plugins/billy_fixes/src/billy_fixes_version.h`,
+  `plugins/deep_trace/src/deep_trace_version.h`, shared by both deep_trace
+  architectures); each is logged in the first line of its own log
+  (`dll_loader.log` / `dll_loader_64.log` / `global_wtf_64.log` /
+  `mail_fix_64.log` / `billy_fixes_64.log` / `deep_trace.log` /
+  `deep_trace_64.log`) and recorded in `CHANGELOG.md`.
 
 ### Documentation
 

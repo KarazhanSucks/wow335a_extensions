@@ -6,7 +6,58 @@ component is versioned independently: the x86 loader's version lives in
 `loaders/x64/src/common/loader_version.h` and each plugin's version in
 `plugins/<name>/src/<name>_version.h`. Each is logged at startup in the first
 line of its own log (`dll_loader.log` / `dll_loader_64.log` /
-`global_wtf_64.log` / `mail_fix_64.log` / `billy_fixes_64.log`).
+`global_wtf_64.log` / `mail_fix_64.log` / `billy_fixes_64.log` /
+`deep_trace.log` / `deep_trace_64.log`).
+
+## deep_trace (dual-arch plugin)
+
+### 0.1.0 — 2026-12-26
+
+- Initial versioned release of the dual-architecture `deep_trace` passive
+  execution tracer, bringing the 32-bit build (`deep_trace.dll` +
+  `deep_trace.ini`, loaded by `loaders/x86`) and the 64-bit build
+  (`deep_trace_64.dll` + `deep_trace_64.ini`, loaded by `loaders/x64`)
+  together in one plugin with a shared version.
+- Passive observation only: hooks `VirtualAlloc`/`VirtualFree`/
+  `VirtualProtect`, `CreateThread`, `LoadLibraryA/W`, `GetProcAddress`,
+  `recv`/`send`/`WSARecv`/`WSASend`/`WSAGetOverlappedResult`/`closesocket`,
+  plus the message-handler table, Warden state, disconnect executable
+  snapshot, freeze watchdog (`PeekMessageA` pump heartbeat, `LogFreezes`) and
+  async file-read wait tracing (`LogAsyncReads`). No packets sent, no client
+  memory written, no module code dumped, no payload bytes recorded.
+- Same 20 `[deep_trace]` keys, defaults and clamps in both builds; the
+  example ini files ship with `Enabled=0` and config/log names are derived
+  from each DLL's own name (`deep_trace.ini` / `deep_trace.log` on x86,
+  `deep_trace_64.ini` / `deep_trace_64.log` on x64) so both builds can share
+  one folder.
+- 32-bit build: monolithic tracer over the verified stock 3.3.5a addresses
+  (`0x00C79CF4` netclient, `+0x534` netstate, `+0x53C` handler table, Warden
+  globals `0xD31A44/48/4C/50/54`, async reads `0x004BA060`/`0x004BAE10`),
+  whole-instruction E9 detour engine with chained-hook support, exported
+  `ModuleInitialize()` and `DeepTraceDiagnoseNow()`.
+- 64-bit build: modular tracer with no client address compiled in — all
+  client sites (`SetMessageHandler`/connection, `Send2`, Warden `0x02E6`
+  registration, `WardenClient::Process` Waystone/MSVC shapes and the
+  `AsyncFileReadWait`/`All` prologue spellings) resolved by signature at load
+  and checked structurally, each site failing closed to its own feature;
+  `hook64` engine with RIP-relative relocation, terminal-stub support,
+  chained-E9 validation and cross-DLL install mutex; exports
+  `ModuleInitialize(HMODULE)` and `DeepTraceDiagnoseNow()`.
+- Parity documented in `docs/plugins/deep_trace.md`: both builds share the
+  config/log contract, hook set, freeze watchdog and async-read tracing; the
+  64-bit build distinguishes itself with signature resolution, WowClient64
+  support, the receiver-registration check and two Warden globals instead of
+  the five-global block (remaining host fields reported unavailable).
+- Shared plugin version `0.1.0` and config/site format version `1` in
+  `src/deep_trace_version.h`, logged in the first line of both logs.
+- Builds with MinGW-w64 (`make all`, or `make x86` / `make x64`) into
+  `bin/x86/deep_trace.dll` + `bin/x86/deep_trace.ini` and
+  `bin/x64/deep_trace_64.dll` + `bin/x64/deep_trace_64.ini`, statically
+  linked and importing only system DLLs.
+- Top-level `make all` builds both architectures; `make dist-x86` and
+  `make dist-x64` stage the matching plugin files into `dist/<arch>/plugins/`;
+  CI builds each architecture in its own job and uploads
+  `wow-plugin-deep-trace-x86` and `wow-plugin-deep-trace-x64`.
 
 ## billy_fixes (x64 plugin)
 

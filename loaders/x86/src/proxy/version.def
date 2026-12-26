@@ -1,0 +1,25 @@
+; SPDX-License-Identifier: LicenseRef-WTFPL-plus
+;
+; version.def - export table of the version.dll proxy.
+; The 17 names mirror the Windows version.dll API so the loader is a drop-in
+; replacement; every call is forwarded to the real system version.dll.
+
+LIBRARY version
+EXPORTS
+    GetFileVersionInfoA
+    GetFileVersionInfoByHandle
+    GetFileVersionInfoExA
+    GetFileVersionInfoExW
+    GetFileVersionInfoSizeA
+    GetFileVersionInfoSizeExA
+    GetFileVersionInfoSizeExW
+    GetFileVersionInfoSizeW
+    GetFileVersionInfoW
+    VerFindFileA
+    VerFindFileW
+    VerInstallFileA
+    VerInstallFileW
+    VerLanguageNameA
+    VerLanguageNameW
+    VerQueryValueA
+    VerQueryValueW

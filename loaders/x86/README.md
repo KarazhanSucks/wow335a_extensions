@@ -1,0 +1,110 @@
+# version.dll — WoW 3.3.5a DLL loader (x86 / 32-bit)
+
+A drop-in proxy `version.dll` for the 32-bit World of Warcraft 3.3.5a
+client (build 12340). Windows loads `version.dll` at process start; it
+forwards the system exports to the real `SysWOW64\version.dll` and
+chain-loads the DLLs listed in `plugins.ini` from a worker thread, outside
+the loader lock.
+
+> Full implementation reference: [`../../docs/loaders/x86.md`](../../docs/loaders/x86.md).
+> Loosely inspired by wow-optimize (MIT) — see [`../../CREDITS.md`](../../CREDITS.md).
+> Current loader version: **0.1.0** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
+
+## Components
+
+The build produces two files in `bin/`:
+
+- **`version.dll`** — proxy DLL loaded automatically by `Wow.exe`.
+  - Proxies all 17 `version.dll` exports to the system DLL
+    (`SysWOW64\version.dll` / `System32\version.dll`).
+  - Starts a background thread from `DllMain(DLL_PROCESS_ATTACH)` to load
+    plugins outside the OS loader lock.
+  - Loads plugins strictly in manifest order after setting the working
+    directory and DLL search path to the game folder.
+  - Calls each plugin's exported initializer (`ModuleInitialize`, `InitMod`,
+    `Initialize`, `Init`, `InitPlugin`, `InitializePlugin`, `InitModule`,
+    `OnModuleLoad`, `Start`, `Entry`, `Main`) or the explicit
+    `dll:EntryPoint` from the manifest.
+  - Logs loaded base addresses, initializer results and Win32 error codes to
+    `dll_loader.log` next to the client.
+- **`plugins.ini`** — copy of the example manifest; edit it and list the
+  plugin DLLs in load order.
+
+## Install
+
+1. Copy `bin/version.dll` and `bin/plugins.ini` next to `Wow.exe`.
+2. Edit `plugins.ini` and list the plugin DLLs in load order:
+
+```ini
+[plugins]
+my_plugin    = my_plugin.dll
+explicit     = example.dll:ModuleInitialize
+dllmain_only = dxvk_d3d9.dll:none
+subfolder    = plugins\my_plugin.dll
+```
+
+Relative paths are resolved against the game folder; absolute paths and
+subfolders work too. Comments (`#`, `;`, `//`) and inline comments are
+supported. The loader skips itself, so `version.dll` never needs to appear
+in the manifest.
+
+## Sideloading existing plugins
+
+The examples in `plugins.ini` are commented out; uncomment the one you
+installed and copy its DLL next to `Wow.exe`. Both projects below
+initialize from `DllMain` and export no initializer, hence `:none`:
+
+```ini
+; awesome_wotlk — https://github.com/noname08662/awesome_wotlk (GPL-3.0)
+; Copy AwesomeWotlkLib.dll next to Wow.exe; do not run AwesomeWotlkPatch.exe.
+awesome_wotlk = AwesomeWotlkLib.dll:none
+
+; wow_optimize — https://github.com/suprepupre/wow-optimize (MIT)
+; Copy wow_optimize.dll next to Wow.exe; do not copy its own version.dll.
+wow_optimize  = wow_optimize.dll:none
+```
+
+These are third-party projects with their own licenses and are not shipped
+in this repository. They hook overlapping client internals — test one at a
+time. See [`../../docs/loaders/x86.md`](../../docs/loaders/x86.md) §6.4 for
+details.
+
+## Versioning
+
+The loader version is defined in `src/common/loader_version.h`
+(`0.1.0`, manifest format `1`) and printed in the first line of
+`dll_loader.log`:
+
+```text
+[YYYY-MM-DD HH:MM:SS] [INFO] WoW 3.3.5a DLL Proxy Loader Initialized (version.dll) v0.1.0
+```
+
+Changes are recorded in [`../../CHANGELOG.md`](../../CHANGELOG.md).
+
+## Build
+
+Requires a 32-bit MinGW-w64 toolchain (`i686-w64-mingw32-g++`) and `make`.
+On Debian/Ubuntu/WSL:
+
+```sh
+sudo apt install g++-mingw-w64-i686 make
+make all          # bin/version.dll and bin/plugins.ini
+make clean
+```
+
+The Makefile and the GitHub Actions workflow
+(`.github/workflows/build.yml`) keep the loader's original build flags and
+targets; only `version.dll` and `plugins.ini` are produced.
+
+From the repository root, `make dist-x86` builds the loader and stages a
+drop-in overlay in `dist/x86/` (`version.dll`, `plugins.ini`, and a
+`plugins/` folder for first-party plugin DLLs). Copy its contents over the
+game folder; see [`../../docs/architecture.md`](../../docs/architecture.md#deployment).
+
+## Notes
+
+- 32-bit x86 client only (build 12340).
+- The proxy thread starts on `DLL_PROCESS_ATTACH`; the loader lock is never
+  held while plugins are loaded or initializers run.
+- `dll_loader.log` is runtime output and is not tracked.
+- Licensed under the WTFPL+ — see [`../../LICENSE`](../../LICENSE).

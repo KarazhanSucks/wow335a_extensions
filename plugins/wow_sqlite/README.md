@@ -25,8 +25,12 @@ Also in this directory:
 
 - `LibSQLite-1.0.lua` — the pure Lua 5.1 addon library (copy it into the
   addon at `Libs/LibSQLite-1.0/LibSQLite-1.0.lua`).
-- `test_addon/SqliteProbe/` — a runnable example addon exercising the bridge
-  and its SavedVariables fallback.
+- `test_addon/SqliteProbe/` — a runnable minimal example addon exercising the
+  bridge and its SavedVariables fallback.
+- [`examples/TradeSkillMaster_335_sqlite/`](../../examples/TradeSkillMaster_335_sqlite/)
+  — a complete example implementation: the TradeSkillMaster 2.8.3 suite for
+  3.3.5a storing its AuctionDB history and module tables in SQLite through this
+  plugin (retains its own original licenses).
 - `third_party/sqlite/` — the vendored SQLite 3.54.1 amalgamation
   (`sqlite3.c`, `sqlite3.h`) the build compiles in.
 

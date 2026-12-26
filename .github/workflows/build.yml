@@ -114,3 +114,28 @@ jobs:
           path: |
             plugins/mail_fix/bin/x64/mail_fix_64.dll
             plugins/mail_fix/bin/x64/mail_fix_64.ini
+
+  build-mingw-x64-billy-fixes:
+    name: Linux MinGW (x86_64-w64-mingw32) — billy_fixes plugin
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install MinGW-w64
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++-mingw-w64-x86-64 make
+
+      - name: Build with Make
+        working-directory: plugins/billy_fixes
+        run: |
+          make all
+
+      - name: Upload Binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: wow-plugin-billy-fixes-x64
+          path: |
+            plugins/billy_fixes/bin/x64/billy_fixes_64.dll
+            plugins/billy_fixes/bin/x64/billy_fixes_64.ini

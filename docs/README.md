@@ -7,9 +7,11 @@
 | [`loaders/x64.md`](loaders/x64.md) | Full implementation reference for the x64 `VCRUNTIME140_1.dll` proxy loader |
 | [`plugins/global_wtf.md`](plugins/global_wtf.md) | Full implementation reference for the 64-bit-only `global_wtf` plugin |
 | [`plugins/mail_fix.md`](plugins/mail_fix.md) | Full implementation reference for the 64-bit-only `mail_fix` plugin |
+| [`plugins/billy_fixes.md`](plugins/billy_fixes.md) | Full implementation reference for the 64-bit-only `billy_fixes` plugin |
 
 Per-component quick starts live next to the code
 ([`loaders/x86/README.md`](../loaders/x86/README.md),
 [`loaders/x64/README.md`](../loaders/x64/README.md),
 [`plugins/global_wtf/README.md`](../plugins/global_wtf/README.md),
-[`plugins/mail_fix/README.md`](../plugins/mail_fix/README.md)).
+[`plugins/mail_fix/README.md`](../plugins/mail_fix/README.md),
+[`plugins/billy_fixes/README.md`](../plugins/billy_fixes/README.md)).

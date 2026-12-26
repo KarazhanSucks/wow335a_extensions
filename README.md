@@ -12,12 +12,14 @@ docs/
   loaders/x64.md         # full implementation documentation for the x64 loader
   plugins/global_wtf.md  # full implementation documentation for the global_wtf plugin
   plugins/mail_fix.md    # full implementation documentation for the mail_fix plugin
+  plugins/billy_fixes.md # full implementation documentation for the billy_fixes plugin
 loaders/
   x86/                   # 32-bit client: version.dll proxy loader + plugin manifest
   x64/                   # 64-bit client: VCRUNTIME140_1.dll proxy loader + plugin manifest
 plugins/
   global_wtf/            # x64 plugin: share WTF\Account\global SavedVariables across accounts
   mail_fix/              # x64 plugin: remove the 60-second mailbox refresh throttle
+  billy_fixes/           # x64 plugin: Billy Hoyle's default patch set in memory
 ```
 
 ## Loaders
@@ -44,6 +46,7 @@ or via CI (`.github/workflows/build.yml`, Linux MinGW and uploads artifacts).
 |---|---|---|---|
 | [`plugins/global_wtf`](plugins/global_wtf/README.md) | 3.3.5a x64 (Waystone, WowClient64) — **64-bit only** | `global_wtf_64.dll` | MinGW-w64 x86_64 + `make` |
 | [`plugins/mail_fix`](plugins/mail_fix/README.md) | 3.3.5a x64 (Waystone, WowClient64) — **64-bit only** | `mail_fix_64.dll`, `mail_fix_64.ini` | MinGW-w64 x86_64 + `make` |
+| [`plugins/billy_fixes`](plugins/billy_fixes/README.md) | 3.3.5a x64 (Waystone) — **64-bit only** | `billy_fixes_64.dll`, `billy_fixes_64.ini` | MinGW-w64 x86_64 + `make` |
 
 Build a plugin locally:
 
@@ -52,12 +55,15 @@ cd plugins/global_wtf
 make all        # bin/x64/global_wtf_64.dll
 cd ../mail_fix
 make all        # bin/x64/mail_fix_64.dll + bin/x64/mail_fix_64.ini
+cd ../billy_fixes
+make all        # bin/x64/billy_fixes_64.dll + bin/x64/billy_fixes_64.ini
 ```
 
-The top-level `make all` builds both loaders and both plugins. List installed
+The top-level `make all` builds both loaders and all plugins. List installed
 plugins in the loader manifest (e.g.
-`global_wtf = plugins\global_wtf_64.dll` and
-`mail_fix = plugins\mail_fix_64.dll` in `plugins_64.ini`).
+`global_wtf = plugins\global_wtf_64.dll`,
+`mail_fix = plugins\mail_fix_64.dll` and
+`billy_fixes = plugins\billy_fixes_64.dll` in `plugins_64.ini`).
 
 ## Deploy
 
@@ -87,7 +93,9 @@ dist/x64/
 └── plugins/
     ├── global_wtf_64.dll   # global WTF plugin (64-bit only)
     ├── mail_fix_64.dll     # mailbox throttle plugin (64-bit only)
-    └── mail_fix_64.ini     # example config for mail_fix
+    ├── mail_fix_64.ini     # example config for mail_fix
+    ├── billy_fixes_64.dll  # Billy Hoyle's patch set (64-bit only)
+    └── billy_fixes_64.ini  # example config for billy_fixes
 ```
 
 Copy the contents of `dist/x86/` over a WoW 3.3.5a install (or extract
@@ -104,8 +112,9 @@ rules.
 
 See [`docs/loaders/x86.md`](docs/loaders/x86.md),
 [`docs/loaders/x64.md`](docs/loaders/x64.md),
-[`docs/plugins/global_wtf.md`](docs/plugins/global_wtf.md) and
-[`docs/plugins/mail_fix.md`](docs/plugins/mail_fix.md) for the complete
+[`docs/plugins/global_wtf.md`](docs/plugins/global_wtf.md),
+[`docs/plugins/mail_fix.md`](docs/plugins/mail_fix.md) and
+[`docs/plugins/billy_fixes.md`](docs/plugins/billy_fixes.md) for the complete
 implementation references (proxy layer, plugin manifest, initializer
 invocation, site verification and patch/detour, logging, constraints).
 
@@ -116,7 +125,8 @@ invocation, site verification and patch/detour, logging, constraints).
 - [`docs/loaders/x64.md`](docs/loaders/x64.md) — x64 loader implementation
 - [`docs/plugins/global_wtf.md`](docs/plugins/global_wtf.md) — global_wtf plugin implementation
 - [`docs/plugins/mail_fix.md`](docs/plugins/mail_fix.md) — mail_fix plugin implementation
-- [`CHANGELOG.md`](CHANGELOG.md) — versions and changes (x86 loader 0.1.0, x64 loader 0.1.0, global_wtf plugin 0.1.0, mail_fix plugin 0.1.0)
+- [`docs/plugins/billy_fixes.md`](docs/plugins/billy_fixes.md) — billy_fixes plugin implementation
+- [`CHANGELOG.md`](CHANGELOG.md) — versions and changes (x86 loader 0.1.0, x64 loader 0.1.0, global_wtf plugin 0.1.0, mail_fix plugin 0.1.0, billy_fixes plugin 0.1.0)
 
 ## Credits & license
 

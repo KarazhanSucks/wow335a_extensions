@@ -12,13 +12,15 @@ wow335a_extensions/
 │   ├── loaders/x86.md       # x86 loader implementation reference
 │   ├── loaders/x64.md       # x64 loader implementation reference
 │   ├── plugins/global_wtf.md # global_wtf plugin implementation reference
-│   └── plugins/mail_fix.md  # mail_fix plugin implementation reference
+│   ├── plugins/mail_fix.md  # mail_fix plugin implementation reference
+│   └── plugins/billy_fixes.md # billy_fixes plugin implementation reference
 ├── loaders/
 │   ├── x86/                 # 32-bit client loader (version.dll proxy + plugin manifest)
 │   └── x64/                 # 64-bit client loader (VCRUNTIME140_1.dll proxy + plugin manifest)
 ├── plugins/
 │   ├── global_wtf/          # 64-bit-only plugin: shared WTF\Account\global SavedVariables
-│   └── mail_fix/            # 64-bit-only plugin: removes the mailbox refresh throttle
+│   ├── mail_fix/            # 64-bit-only plugin: removes the mailbox refresh throttle
+│   └── billy_fixes/         # 64-bit-only plugin: Billy Hoyle's default patch set
 ├── Makefile                 # top-level build + dist/ staging
 ├── .github/workflows/       # CI
 ├── CHANGELOG.md             # component versions and changes
@@ -111,10 +113,15 @@ Current plugins:
   immediate so `CheckInbox()` is no longer throttled to once per minute;
   loaded by `loaders/x64` via `plugins_64.ini`. Reference:
   [`plugins/mail_fix.md`](plugins/mail_fix.md).
+- `plugins/billy_fixes/` — **64-bit only** (`bin/x64/billy_fixes_64.dll`
+  plus optional `billy_fixes_64.ini`). Seventeen independent signature-located
+  byte-write fixes, each with its own `[Fixes]` switch; loaded by `loaders/x64`
+  via `plugins_64.ini`. Reference:
+  [`plugins/billy_fixes.md`](plugins/billy_fixes.md).
 
 Plugin versions live in each plugin's `src/<name>_version.h`, are printed in
 the first line of the plugin's own log (`global_wtf_64.log` /
-`mail_fix_64.log`) and recorded in `CHANGELOG.md`.
+`mail_fix_64.log` / `billy_fixes_64.log`) and recorded in `CHANGELOG.md`.
 
 ### Deployment
 
@@ -151,8 +158,9 @@ the same. First-party plugins live under `plugins/` and are referenced in
 `plugins.ini` with relative paths such as
 `my_plugin = plugins\my_plugin.dll`; x64 first-party plugins go under
 `plugins/` as well and are referenced in `plugins_64.ini` with relative
-paths such as `global_wtf = plugins\global_wtf_64.dll` or
-`mail_fix = plugins\mail_fix_64.dll` (the x64 loader uses
+paths such as `global_wtf = plugins\global_wtf_64.dll`,
+`mail_fix = plugins\mail_fix_64.dll` or
+`billy_fixes = plugins\billy_fixes_64.dll` (the x64 loader uses
 `SetCurrentDirectoryA`/`SetDllDirectoryA` to the game folder rather than
 `LOAD_WITH_ALTERED_SEARCH_PATH`). A folder shared by the 32-bit and 64-bit
 clients holds both proxies and both manifests; Windows maps only the proxy
@@ -186,10 +194,11 @@ Rules that keep this simple:
   `loaders/x64/src/common/loader_version.h`, and each plugin's version in
   its `src/<name>_version.h` (e.g.
   `plugins/global_wtf/src/global_wtf_version.h`,
-  `plugins/mail_fix/src/mail_fix_version.h`); each is logged in the first
-  line of its own log (`dll_loader.log` / `dll_loader_64.log` /
-  `global_wtf_64.log` / `mail_fix_64.log`) and recorded in
-  `CHANGELOG.md`.
+  `plugins/mail_fix/src/mail_fix_version.h`,
+  `plugins/billy_fixes/src/billy_fixes_version.h`); each is logged in the
+  first line of its own log (`dll_loader.log` / `dll_loader_64.log` /
+  `global_wtf_64.log` / `mail_fix_64.log` / `billy_fixes_64.log`) and
+  recorded in `CHANGELOG.md`.
 
 ### Documentation
 

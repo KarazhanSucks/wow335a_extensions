@@ -37,6 +37,16 @@ for the 32-bit client, which removes the same mailbox throttle immediate.
 Only the 64-bit plugin DLL is included here. See
 [`docs/plugins/mail_fix.md`](docs/plugins/mail_fix.md).
 
+## Plugin (billy_fixes)
+
+The `plugins/billy_fixes` plugin (`billy_fixes_64.dll`) is loosely based on
+Billy Hoyle's default patch selection in
+[St0nys-AIO-WoW-EXE-Patcher](https://github.com/Raz0r1337/St0nys-AIO-WoW-EXE-Patcher)
+(MIT License, Copyright © 2026 St0ny) for the 32-bit client. The fixes are
+reimplemented as signature-located in-memory writes for the 64-bit client;
+only the 64-bit plugin DLL is included here. See
+[`docs/plugins/billy_fixes.md`](docs/plugins/billy_fixes.md).
+
 ## License
 
 This repository's own code and documentation are released under the WTFPL+

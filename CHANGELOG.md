@@ -6,7 +6,44 @@ component is versioned independently: the x86 loader's version lives in
 `loaders/x64/src/common/loader_version.h` and each plugin's version in
 `plugins/<name>/src/<name>_version.h`. Each is logged at startup in the first
 line of its own log (`dll_loader.log` / `dll_loader_64.log` /
-`global_wtf_64.log` / `mail_fix_64.log`).
+`global_wtf_64.log` / `mail_fix_64.log` / `billy_fixes_64.log`).
+
+## billy_fixes (x64 plugin)
+
+### 0.1.0 — 2026-12-26
+
+- Initial versioned release of the 64-bit-only `billy_fixes` plugin
+  (`billy_fixes_64.dll` + optional `billy_fixes_64.ini`), loosely based on
+  Billy Hoyle's default patch selection in St0nys-AIO-WoW-EXE-Patcher (MIT,
+  Copyright © 2026 St0ny) — seventeen independent fixes, 24 logical writes.
+- Fixes: `ItemCache`, `MpqNames`, `LocalData`, `AreaTrigger`, `GhostAttack`,
+  `Naked`, `ForceReaction`, `DeadChat`, `MaxChars`, `FarClip`, `Horizon`,
+  `EnvDetail`, `GroundDist`, `BlueMoon`, `NoTransparency`, `Glue`,
+  `CastBars` — each with its own `[Fixes]` key, all on by default.
+- Every site located by signature over the host's `.text`/`.rdata`/`.data`
+  sections at load; no client address or file offset is compiled in.
+- Write kinds `Inline`, `Rip`, `Caller`, `Callee`; structural checks
+  `call=`, `landing=`, `lea=`, `callee=`, `float=`; generation-specific
+  optional writes; shared constants are never retargeted (branches are forced
+  onto the single-use slot instead).
+- Per-fix fail-closed resolution and all-or-nothing writes under
+  `VirtualProtect` with read-back, rollback on failure and
+  `FlushInstructionCache`; idempotent second pass.
+- Config `billy_fixes_64.ini`: `[billy_fixes]` `Enabled`/`DryRun`, `[Fixes]`
+  one boolean per fix; missing/malformed values fall back per key and log;
+  unknown keys are named and ignored.
+- Exports `ModuleInitialize(HMODULE)`, resolved and called by the x64
+  `VCRUNTIME140_1.dll` loader; `DllMain` does not patch.
+- Plugin version `0.1.0` and site format version `1` in
+  `src/billy_fixes_version.h`, logged in the first line of
+  `billy_fixes_64.log`.
+- Builds with MinGW-w64 x86_64 (`make all`) into
+  `bin/x64/billy_fixes_64.dll` and `bin/x64/billy_fixes_64.ini`, stripped,
+  statically linked and importing only system DLLs.
+- Top-level `make all` builds the plugin and `make dist-x64` stages
+  `dist/x64/plugins/billy_fixes_64.dll` and `dist/x64/plugins/billy_fixes_64.ini`;
+  CI builds it in the `build-mingw-x64-billy-fixes` job and uploads it as the
+  `wow-plugin-billy-fixes-x64` artifact.
 
 ## mail_fix (x64 plugin)
 

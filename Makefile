@@ -33,6 +33,7 @@ all:
 	$(MAKE) -C loaders/x64 all
 	$(MAKE) -C plugins/global_wtf all
 	$(MAKE) -C plugins/mail_fix all
+	$(MAKE) -C plugins/billy_fixes all
 
 dist: $(addprefix dist-,$(ARCHS))
 
@@ -71,4 +72,5 @@ clean:
 	$(MAKE) -C loaders/x64 clean
 	$(MAKE) -C plugins/global_wtf clean
 	$(MAKE) -C plugins/mail_fix clean
+	$(MAKE) -C plugins/billy_fixes clean
 	rm -rf dist

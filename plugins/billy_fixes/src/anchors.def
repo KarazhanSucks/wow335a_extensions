@@ -1,0 +1,9 @@
+// Named sites a check= may refer to.  BILLY_ANCHOR(name, section, "signature")
+//
+// Only the anchors the table actually references live here.  Each is proven
+// unique on every client build where its writer is expected to resolve; an
+// anchor that matches twice is refused.
+BILLY_ANCHOR(InterfaceFrameXML, RData, "49 6E 74 65 72 66 61 63 65 5C 46 72 61 6D 65 58 4D 4C 00")
+BILLY_ANCHOR(GlueSignature, RData, "25 73 2E 73 69 67 00")
+BILLY_ANCHOR(StopNamePlateSpellbar, Text, "48 83 EC 48 48 8B 89 70 14 00 00 48 85 C9 74 20")
+BILLY_ANCHOR(DisableSFileCheckDisk, Text, "C6 05 ?? ?? ?? ?? 00 C3 CC CC CC CC CC CC CC CC 48 83 EC 28 8B C1")

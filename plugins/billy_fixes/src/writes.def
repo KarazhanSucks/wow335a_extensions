@@ -1,0 +1,135 @@
+// One line per patch site.  BILLY_WRITE(fix, label, section, target, signature,
+// kind, offset, end, bias, expected, replacement, check, optional)
+//
+// `section` is where the signature is scanned, `target` where the write lands.
+// For Inline the two are equal.  For Rip, `offset` is the disp32 inside the
+// match, `end` is match -> end of the instruction, and `bias` moves from the
+// resolved address to the field being patched.  For Caller, the signature is
+// the anchor function and the site is its one E8 caller.  For Callee, the
+// signature is the wrapper, `offset` is its named E8, and the callee= check
+// locates the patch inside the called function.
+
+// --- item cache ------------------------------------------------------------
+// The Idle wrapper calls thirteen registration helpers; the third one's
+// callee is the timeout function, and its `add eax, 0x7530` is the 30-second
+// refresh delay.  Several wrappers share the skeleton, so the locator -- the
+// call followed by the `add eax, imm32` opcode -- picks the one whose callee
+// is live.  The locator stops before the immediate on purpose: the write
+// changes those four bytes, and a locator that included them would erase
+// itself, so a second pass could not recognise the applied state.
+BILLY_WRITE(ItemCache, "refresh delay", Text, Text, "48 83 EC 28 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8D 0D ?? ?? ?? ?? 48 83 C4 28 E9 ?? ?? ?? ??", Callee, 0x23, 0x28, 6, "30 75 00 00", "00 00 00 00", "callee=0x80:E8 ?? ?? ?? ?? 05", 0)
+
+// --- area trigger ----------------------------------------------------------
+// mov ecx, 0x64 in front of the area-trigger update call; 0x32 halves the
+// poll interval.
+BILLY_WRITE(AreaTrigger, "poll interval", Text, Text, "45 33 C0 48 8D 15 ?? ?? ?? ?? B9 ?? ?? ?? ?? E8 ?? ?? ?? ?? 89 05 ?? ?? ?? ?? E8 ?? ?? ?? ?? 41 B9", Inline, 0x0B, 0, 0, "64", "32", "", 0)
+
+// --- ghost attack ----------------------------------------------------------
+// The conditional after the target lookup decides the ghost/released path;
+// making it unconditional is the whole fix.
+BILLY_WRITE(GhostAttack, "attack branch", Text, Text, "E8 ?? ?? ?? ?? 48 85 C0 ?? 0B 48 8B D3 48 8B C8 E8 ?? ?? ?? ?? 33 D2 41 B8 A0 00 00 00 48 8B CB", Inline, 8, 0, 0, "74", "EB", "", 0)
+
+// --- naked ----------------------------------------------------------------
+// The item-model check loads a byte through a vtable and returns it; the
+// replacement returns 0.  Two code-generation families spell the surrounding
+// branch differently: JZ on one, JNZ on the other.
+BILLY_WRITE(Naked, "naked check", Text, Text, "74 11 ?? ?? ?? ?? ?? ?? ?? D1 E8 83 E0 01 48 83 C4 28 C3", Inline, 2, 0, 0, "0F B6 80 ?? ?? ?? ??", "31 C0 90 90 90 90 90", "", 0)
+BILLY_WRITE(Naked, "naked check", Text, Text, "75 05 48 83 C4 28 C3 ?? ?? ?? ?? ?? ?? ?? D1 E8 83 E0 01 48 83 C4 28 C3", Inline, 7, 0, 0, "0F B6 80 ?? ?? ?? ??", "31 C0 90 90 90 90 90", "", 0)
+
+// --- forced reaction -------------------------------------------------------
+// The anchor is the reaction setter; the client calls it from exactly one
+// place, and replacing that call with NOPs removes the forced emote.
+BILLY_WRITE(ForceReaction, "reaction call", Text, Text, "33 D2 C7 05 ?? ?? ?? ?? 00 00 00 00 48 8D 0D ?? ?? ?? ?? E9 ?? ?? ?? ?? CC CC CC CC", Caller, 0, 0, 0, "E8 ?? ?? ?? ??", "90 90 90 90 90", "", 0)
+
+// --- dead chat -------------------------------------------------------------
+// test al, al / je +0x29 after the chat-state query; unconditional takes the
+// dead-state branch whether or not the query says dead.
+BILLY_WRITE(DeadChat, "chat guard", Text, Text, "49 8B 07 49 8B CF FF 90 50 02 00 00 84 C0 ?? 29 48 63 44 24 70 83 F8 33 77 10", Inline, 0x0E, 0, 0, "74", "EB", "", 0)
+
+// --- max chars -------------------------------------------------------------
+// Both families compare the typed length against 0x0A; 0xFF is the byte-wide
+// maximum.  The compare sits just past the signature, so it pins the
+// surrounding call and stack frame rather than the immediate itself.
+BILLY_WRITE(MaxChars, "length compare", Text, Text, "48 8D 94 24 80 00 00 00 48 8B CB E8 ?? ?? ?? ?? 80 BC 24 80 00 00 00 ?? 89 7C 24 30 76 10", Inline, 0x17, 0, 0, "0A", "FF", "", 0)
+BILLY_WRITE(MaxChars, "length compare", Text, Text, "48 8D 94 24 80 00 00 00 48 8B CB E8 ?? ?? ?? ?? 89 ?? 24 30 0F B6 84 24 80 00 00 00 3C ?? 76 11 32 C0 88 84 24 80 00 00 00 C7 44 24 30 01 00 00 00", Inline, 0x1D, 0, 0, "0A", "FF", "", 0)
+
+// --- no transparency -------------------------------------------------------
+// The opaque path jumps over the transparency block; replacing its first
+// instruction with a jump of the same shape skips the block unconditionally.
+BILLY_WRITE(NoTransparency, "transparency path", Text, Text, "48 3B D8 75 0A F3 0F 10 05 ?? ?? ?? ?? EB 0B ?? ?? C6 F3 0F 59 05 ?? ?? ?? ?? E8", Inline, 0x0F, 0, 0, "0F 28", "EB 14", "", 0)
+
+// --- MPQ names -------------------------------------------------------------
+// Two literals: the plain patch archive and the per-locale one.  '?' matches
+// exactly one character; '*' is what lets arbitrary patch-file names through.
+BILLY_WRITE(MpqNames, "patch wildcard", RData, RData, "70 61 74 63 68 2D 3F 2E 4D 50 51 00", Inline, 6, 0, 0, "3F", "2A", "", 0)
+BILLY_WRITE(MpqNames, "locale patch wildcard", RData, RData, "70 61 74 63 68 2D 25 73 2D 3F 2E 4D 50 51 00", Inline, 9, 0, 0, "3F", "2A", "", 0)
+
+// --- local data ------------------------------------------------------------
+// The original calls the SFile disk check, clears ecx, then calls again.  The
+// replacement drops the first call and passes -1 (the "use the loose file"
+// locale) into the second.
+BILLY_WRITE(LocalData, "locale", Text, Text, "E8 ?? ?? ?? ?? 33 C9 E8 ?? ?? ?? ?? B9 02 00 00 00", Inline, 0, 0, 0, "E8 ?? ?? ?? ?? 33 C9", "B9 FF FF FF FF 90 90", "call=DisableSFileCheckDisk", 0)
+
+// --- blue moon -------------------------------------------------------------
+// The last DNPlanet store's constant is anchored at match+66; its disp32
+// points at a field 0x14 bytes after m_color.  m_color itself is in .data,
+// past SizeOfRawData, in the zero-fill tail.
+BILLY_WRITE(BlueMoon, "moon colour", Text, Data, "48 8D 15 ?? ?? ?? ?? C7 05 ?? ?? ?? ?? 00 00 E0 3F 48 8D 0D ?? ?? ?? ?? C7 05 ?? ?? ?? ?? 00 00 80 3F E8 ?? ?? ?? ?? 48 8D 0D ?? ?? ?? ?? C7 05 ?? ?? ?? ?? 00 00 80 3F C7 05 ?? ?? ?? ?? 9A 99 D9 3F", Rip, 58, 66, -20, "00 00 00 00", "FF FF FF FF", "", 0)
+
+// --- cast bars -------------------------------------------------------------
+// The second call in this block is StopNamePlateSpellbar; removing it keeps
+// the last target's cast bar instead of clearing it on every target change.
+BILLY_WRITE(CastBars, "spellbar clear call", Text, Text, "BA 00 10 00 00 48 8B CB E8 ?? ?? ?? ?? 48 8B CB E8 ?? ?? ?? ??", Inline, 16, 0, 0, "E8 ?? ?? ?? ??", "90 90 90 90 90", "call=StopNamePlateSpellbar", 0)
+
+// --- glue ------------------------------------------------------------------
+// The folder guard loads the Interface\FrameXML literal and branches on the
+// exists call; EB keeps the GlueXML fallback.  The signature-check halves are
+// compiled out on five images, so A (two images) and B (the self-compiled
+// build) are optional family candidates of one logical write.  Both negate a
+// failed check (`neg eax`) into 0 (`xor eax, eax`) so the guard passes.
+BILLY_WRITE(Glue, "folder check", Text, Text, "48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 85 C0 74 42 4C 8D 0D ?? ?? ?? ?? BA 04 01 00 00", Inline, 14, 0, 0, "74 42", "EB 42", "lea=0:InterfaceFrameXML", 0)
+BILLY_WRITE(Glue, "signature check", Text, Text, "4C 8D 05 ?? ?? ?? ?? 4C 8B F2 48 8B E9 48 8D 4C 24 60 BA 04 01 00 00 E8 ?? ?? ?? ??", Inline, 0xEC, 0, 0, "F7 D8", "31 C0", "lea=0:GlueSignature", 1)
+BILLY_WRITE(Glue, "signature check", Text, Text, "4C 8D 05 ?? ?? ?? ?? 4C 8B E9 BA 04 01 00 00 48 8D 4D D0 E8 ?? ?? ?? ??", Inline, 0x1E4, 0, 0, "F7 D8", "31 C0", "lea=0:GlueSignature", 1)
+
+// --- farclip ---------------------------------------------------------------
+// Two data constants in the new generation (791.667 for the map check,
+// 1583.333 for everything else) and one in the old (727), all raised to
+// 10000.  The old generation also picks between 2500 and 727 on two separate
+// paths; 2500 is shared with other callers, so both branches are forced onto
+// the 727 path instead of retargeting the shared slot.  The branch signatures
+// wildcard their own two bytes so a second pass still recognises the site.
+BILLY_WRITE(FarClip, "cap value", Text, RData, "48 83 EC ?? 0F 29 74 24 ?? F3 0F 10 35 ?? ?? ?? ?? 0F 29 7C 24 ?? 0F 28 F8 81 FA 12 02 00 00", Rip, 13, 17, -4, "AB EA 45 44 AB EA C5 44", "00 40 1C 46 00 40 1C 46", "", 0)
+BILLY_WRITE(FarClip, "cap value", Text, RData, "F3 0F 10 0D ?? ?? ?? ?? EB 08 F3 0F 10 0D ?? ?? ?? ?? F3 0F 10 05 ?? ?? ?? ?? F3 0F 5D CE 48 8B CE", Rip, 14, 18, 0, "00 C0 35 44", "00 40 1C 46", "", 0)
+BILLY_WRITE(FarClip, "validate branch", Text, Text, "48 83 EC 38 0F 29 74 24 20 0F 28 F0 E8 ?? ?? ?? ?? 48 3D 00 00 00 40 ?? ?? F3 0F 10 0D ?? ?? ?? ?? EB 08 F3 0F 10 0D ?? ?? ?? ?? F3 0F 10 05 ?? ?? ?? ?? F3 0F 5D CE", Inline, 0x17, 0, 0, "76 0A", "EB 0A", "", 1)
+BILLY_WRITE(FarClip, "map-load branch", Text, Text, "48 3D 00 00 00 40 ?? ?? F3 0F 10 0D ?? ?? ?? ?? EB 08 F3 0F 10 0D ?? ?? ?? ?? F3 0F 10 05 ?? ?? ?? ?? F3 0F 5D CE 48 8B CE", Inline, 6, 0, 0, "76 0A", "EB 0A", "", 1)
+
+// --- horizon farclip scale -------------------------------------------------
+// The callback clamps the CVar to [3, 6]: a ja over the clamp for values below
+// 3, then load 6.0 and minss.  On the fall-through xmm0 already holds 3.0, so
+// doubling twice makes 12.0 and the minss keeps the floor at 3.  The three
+// callbacks in this family share one skeleton and differ only in the constant
+// they load, so the float= check picks this one out.
+BILLY_WRITE(Horizon, "scale cap", Text, Text, "48 83 EC ?? 49 8B C8 E8 ?? ?? ?? ?? 0F 28 C8 F3 0F 10 05 ?? ?? ?? ?? 0F 2F C1 77 ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ??", Inline, 0x1C, 0, 0, "F3 0F 10 05 ?? ?? ?? ?? F3 0F 5D C1", "F3 0F 58 C0 F3 0F 58 C0 F3 0F 5D C1", "float=0x0F:3", 0)
+
+// --- environment detail ----------------------------------------------------
+// New generation: the same callback skeleton as the horizon family.  The
+// patch replaces the 0.5 load with movaps xmm0, xmm1 and jumps to the setter
+// call, so the raw value passes and both bounds go.
+// Old generation: a different spelling that converts the value to a percent.
+// Values above 1.5 skip the percent path for an integer parse, and the
+// percent is clamped to [50, 150].  The first write NOPs the branch back onto
+// the percent path; the second NOPs the whole clamp block.  Both old-generation
+// writes are optional: the other generation simply does not carry them.
+BILLY_WRITE(EnvDetail, "unlock", Text, Text, "48 83 EC ?? 49 8B C8 E8 ?? ?? ?? ?? 0F 28 C8 ?? ?? ?? ?? ?? ?? ?? ?? 0F 2F C1 77 ??", Inline, 0x0F, 0, 0, "F3 0F 10 05 ?? ?? ?? ??", "0F 28 C1 EB 14 90 90 90", "float=0x0F:0.5", 1)
+BILLY_WRITE(EnvDetail, "raw value", Text, Text, "40 53 48 83 EC 20 49 8B C8 49 8B D8 E8 ?? ?? ?? ?? F3 0F 10 0D ?? ?? ?? ?? 0F 2F C8 ?? ??", Inline, 0x1C, 0, 0, "72 16", "90 90", "float=0x11:1.5", 1)
+BILLY_WRITE(EnvDetail, "clamp removal", Text, Text, "48 8B CB E8 ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? 66 0F 6E C0 0F 5B C0 F3 0F 59 05 ?? ?? ?? ?? E8", Inline, 8, 0, 0, "83 F8 32 7D 07 B8 32 00 00 00 EB 0A B9 96 00 00 00 3B C1 0F 4F C1", "90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90", "", 1)
+
+// --- ground effect distance ------------------------------------------------
+// The new generation compares the CVar against a single-use 140.0; the old
+// getter returns a shared 500.0 on one path and its own 140.0 on the other,
+// chosen by the branch below.  Raising the 140 slot covers the new build; on
+// the old one the branch is forced onto the 140 path so the shared 500.0 load
+// is never retargeted.
+BILLY_WRITE(GroundDist, "range cap", Text, RData, "0F 57 C9 0F 2F C8 77 ?? 0F 2F 05 ?? ?? ?? ?? 77 ?? E8", Rip, 11, 15, 0, "00 00 0C 43", "AB EA 45 45", "", 0)
+BILLY_WRITE(GroundDist, "range cap", Text, RData, "C7 01 00 00 00 00 83 3D ?? ?? ?? ?? 00 ?? ?? F3 0F 10 05 ?? ?? ?? ?? F3 0F 11 02 C3 F3 0F 10 05 ?? ?? ?? ?? F3 0F 11 02 C3", Rip, 32, 36, 0, "00 00 0C 43", "AB EA 45 45", "", 0)
+BILLY_WRITE(GroundDist, "high detail cap", Text, Text, "C7 01 00 00 00 00 83 3D ?? ?? ?? ?? 00 ?? ?? F3 0F 10 05 ?? ?? ?? ?? F3 0F 11 02 C3 F3 0F 10 05 ?? ?? ?? ?? F3 0F 11 02 C3", Inline, 13, 0, 0, "74 0D", "EB 0D", "", 1)

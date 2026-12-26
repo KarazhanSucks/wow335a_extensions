@@ -1,0 +1,21 @@
+// The fixes this DLL ships.  BILLY_FIX(key, default, "one-line summary")
+//
+// Seventeen entries from the default patch set, all on by default.
+// README.md and docs/plugins/billy_fixes.md describe them.
+BILLY_FIX(ItemCache, 1, "item-cache refresh delay: 30000 ms becomes 0")
+BILLY_FIX(AreaTrigger, 1, "area-trigger poll interval: 100 becomes 50")
+BILLY_FIX(GhostAttack, 1, "the ghost/released-target attack branch becomes unconditional")
+BILLY_FIX(Naked, 1, "the item-model 'naked' check returns false")
+BILLY_FIX(ForceReaction, 1, "remove the forced-reaction emote call")
+BILLY_FIX(DeadChat, 1, "the dead-state chat guard becomes unconditional")
+BILLY_FIX(MaxChars, 1, "the chat length compare becomes 255 instead of 10")
+BILLY_FIX(NoTransparency, 1, "models skip the transparency path and draw opaque")
+BILLY_FIX(MpqNames, 1, "patch MPQ search wildcard ? becomes *")
+BILLY_FIX(LocalData, 1, "open local files with locale -1 instead of the SFile disk check")
+BILLY_FIX(BlueMoon, 1, "the moon is drawn in full bright colour")
+BILLY_FIX(CastBars, 1, "keep the last target's nameplate cast bar when it clears")
+BILLY_FIX(Glue, 1, "login screen: force the GlueXML folder and pass the signature check")
+BILLY_FIX(FarClip, 1, "the farclip cap rises from 791/1583/727 to 10000 yards")
+BILLY_FIX(Horizon, 1, "the horizonFarclipScale cap rises from 6 to 12")
+BILLY_FIX(EnvDetail, 1, "environmentDetail passes through instead of clamping to 0.5-1.5")
+BILLY_FIX(GroundDist, 1, "the groundEffectDist cap rises from 140 to 3166 yards")

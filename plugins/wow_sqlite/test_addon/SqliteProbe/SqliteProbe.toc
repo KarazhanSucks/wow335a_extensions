@@ -1,0 +1,10 @@
+## Interface: 30300
+## Title: SqliteProbe
+## Notes: Samples live world data into SQLite and reads it back. Demonstrates LibSQLite-1.0 and its SavedVariables fallback.
+## Author: KarazhanSucks
+## Version: 1.0
+## SavedVariables: SqliteProbeDB
+## X-Category: Development
+
+Libs\LibSQLite-1.0\LibSQLite-1.0.lua
+SqliteProbe.lua

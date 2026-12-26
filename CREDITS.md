@@ -79,6 +79,19 @@ from version 0.1.0. SQLite is in the public domain; see the header of
 `third_party/sqlite/sqlite3.h` and `third_party/sqlite/README.md`. See
 [`docs/plugins/wow_sqlite.md`](docs/plugins/wow_sqlite.md).
 
+## Example addon (TradeSkillMaster_335_sqlite)
+
+`examples/TradeSkillMaster_335_sqlite/` is an example implementation of the
+`wow_sqlite` plugin: a derivative of
+[TradeSkillMaster](https://www.tradeskillmaster.com/) 2.8.3 for 3.3.5a,
+ported and fixed by Sapu94, Bart39, Gnomezilla, BlueAo, andrew6180, Yoshiyuka,
+DimaSheiko and other community contributors, with cross-faction improvements
+by Lugsta for Chromiecraft and maintained fork contributors, plus a SQLite
+storage layer by KarazhanSucks. The bundled libraries retain their original
+licenses and each TSM addon folder keeps its original `LICENSE.txt`. This
+example addon is **not** released under the repository's WTFPL+; see
+[`examples/README.md`](examples/README.md).
+
 ## License
 
 This repository's own code and documentation are released under the WTFPL+

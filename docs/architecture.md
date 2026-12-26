@@ -27,6 +27,8 @@ wow335a_extensions/
 │   ├── deep_trace/          # dual-arch plugin: passive execution tracer (x86 + x64)
 │   ├── crash_log/           # dual-arch plugin: passive crash logger + file-access tracer (x86 + x64)
 │   └── wow_sqlite/          # dual-arch plugin: SQLite bridge for addons + LibSQLite-1.0 (x86 + x64)
+├── examples/
+│   └── TradeSkillMaster_335_sqlite/ # example addon using the wow_sqlite plugin (own licenses)
 ├── Makefile                 # top-level build + dist/ staging
 ├── .github/workflows/       # CI
 ├── CHANGELOG.md             # component versions and changes
@@ -258,6 +260,16 @@ Rules that keep this simple:
   `deep_trace_64.log` / `crash_logs\session_*.log` /
   `crash_logs_64\session_*.log` / `wow_sqlite.log` / `wow_sqlite_64.log`) and
   recorded in `CHANGELOG.md`.
+
+### Examples
+
+`examples/` holds complete addons built on the plugins in this repository.
+The first is `examples/TradeSkillMaster_335_sqlite/`, the TradeSkillMaster
+2.8.3 "Revived" suite for 3.3.5a storing its AuctionDB scan history and module
+tables in SQLite through `plugins/wow_sqlite` (both architectures). Example
+addons are vendored with their own upstream licenses and are not covered by
+the repository's WTFPL+; they are not part of `make all` / `make dist` and
+carry no plugin version header. See [`examples/README.md`](../examples/README.md).
 
 ### Documentation
 

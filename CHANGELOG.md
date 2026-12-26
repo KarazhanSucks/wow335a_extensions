@@ -10,6 +10,33 @@ line of its own log (`dll_loader.log` / `dll_loader_64.log` /
 `deep_trace.log` / `deep_trace_64.log` / `crash_logs\session_*.log` /
 `crash_logs_64\session_*.log` / `wow_sqlite.log` / `wow_sqlite_64.log`).
 
+## TradeSkillMaster_335_sqlite (example addon)
+
+### 2026-12-26
+
+- Added `examples/TradeSkillMaster_335_sqlite/` as a complete example
+  implementation of the `wow_sqlite` plugin: the TradeSkillMaster 2.8.3
+  "Revived" suite for 3.3.5a, storing AuctionDB scan history in
+  `WTF/TradeSkillMaster_335_sqlite/<Realm>.db` and every other module table
+  in `tsm_modules.db` through `LibSQLite-1.0` and `WOWSQLITE_NATIVE`
+  (one-time SavedVariables import; works with both the 32-bit and 64-bit
+  `wow_sqlite` builds).
+- Vendored from the TradeSkillMaster_335_sqlite repository (KarazhanSucks)
+  with `.git` and `.gitattributes` removed; the integration test specs under
+  `tools/tests/` now look for the plugin DLL in `plugins/wow_sqlite/bin/x86`
+  and `plugins/wow_sqlite/bin/x64`, and the install notes cover both
+  architectures.
+- Documented in `examples/README.md`, the root `README.md`,
+  `docs/architecture.md`, `plugins/wow_sqlite/README.md`,
+  `docs/plugins/wow_sqlite.md` and `CREDITS.md`. The example retains its own
+  original licenses (TradeSkillMaster `LICENSE.txt` and each bundled
+  library's license) and is not covered by this repository's WTFPL+.
+- Verification: offline `sqlite_lib_spec.lua` passes (125 checks, 0 failed);
+  the integration specs (`sqlite_storage_spec.lua` 40 checks,
+  `sqlite_modulestore_spec.lua` 67 checks, 0 failed) pass against both the
+  32-bit and 64-bit `wow_sqlite` DLLs under a desktop Lua 5.1 host; the TOC
+  references resolve on a case-insensitive (Windows) filesystem.
+
 ## wow_sqlite (dual-arch plugin)
 
 ### 0.1.0 — 2026-12-26

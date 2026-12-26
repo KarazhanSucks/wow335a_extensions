@@ -21,3 +21,8 @@ Per-component quick starts live next to the code
 [`plugins/deep_trace/README.md`](../plugins/deep_trace/README.md),
 [`plugins/crash_log/README.md`](../plugins/crash_log/README.md),
 [`plugins/wow_sqlite/README.md`](../plugins/wow_sqlite/README.md)).
+
+The complete example implementation of the SQLite bridge (TradeSkillMaster
+2.8.3 for 3.3.5a) lives in
+[`examples/TradeSkillMaster_335_sqlite/`](../examples/TradeSkillMaster_335_sqlite/README.md);
+see [`examples/README.md`](../examples/README.md).

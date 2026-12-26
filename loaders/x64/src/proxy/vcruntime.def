@@ -1,0 +1,15 @@
+; SPDX-License-Identifier: LicenseRef-WTFPL-plus
+;
+; The three exports of the real VCRUNTIME140_1.dll, and therefore of this
+; proxy.  Waystone.exe and WowClient64.exe both import __CxxFrameHandler4 by
+; name (their only import from this module); the two NLG helpers are exported
+; by the real DLL and forwarded so the stand-in is complete.
+;
+; Every one is forwarded to the real DLL in System32 by
+; vcruntime_proxy.cpp, so the client's own exception handling keeps working
+; exactly as before.
+LIBRARY VCRUNTIME140_1
+EXPORTS
+    __CxxFrameHandler4
+    __NLG_Dispatch2
+    __NLG_Return2

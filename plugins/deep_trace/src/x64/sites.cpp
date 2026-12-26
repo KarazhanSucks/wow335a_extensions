@@ -1,0 +1,618 @@
+// SPDX-License-Identifier: LicenseRef-WTFPL-plus
+//
+// Runtime re-verification of every site the DLL uses.  See sites.h.
+#include "sites.h"
+
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <vector>
+
+#include "core.h"
+#include "logger.h"
+#include "memory.h"
+#include "pattern.h"
+#include "report.h"
+
+namespace deeptrace {
+namespace {
+
+// 48 83 EC 28            sub  rsp, 0x28
+// 8B C1                  mov  eax, ecx
+// 48 85 D2               test rdx, rdx          ; the handler
+// 74 ??                  je   <cold: fatal dialog>
+// 48 8B 0D ??..          mov  rcx, [rip+s_currentConnection]
+// 48 85 C9               test rcx, rcx
+// 74 ??                  je   <cold>
+// 4D 8B C8               mov  r9, r8
+// 4C 8B C2               mov  r8, rdx
+// 8B D0                  mov  edx, eax
+// 48 83 C4 28            add  rsp, 0x28
+// E9 ??..                jmp  <NetClient handler leaf>
+//
+// The tail target is the leaf that stores into the handler and argument
+// tables; the load at +11 is the connection cell every caller goes through.
+constexpr char kSetMessageHandlerSig[] =
+    "48 83 EC 28 8B C1 48 85 D2 74 ?? 48 8B 0D ?? ?? ?? ?? "
+    "48 85 C9 74 ?? 4D 8B C8 4C 8B C2 8B D0 48 83 C4 28 E9 ?? ?? ?? ??";
+constexpr size_t kSetMessageHandlerConnection = 11;
+constexpr size_t kSetMessageHandlerTail = 35;
+
+// 48 83 EC 28            sub  rsp, 0x28
+// 48 8B D1               mov  rdx, rcx
+// 48 8B 0D ??..          mov  rcx, [rip+s_currentConnection]
+// 48 85 C9               test rcx, rcx
+// 74 ??                  je   <cold>
+// 48 83 C4 28            add  rsp, 0x28
+// E9 ??..                jmp  <ClientConnection::Send>
+//
+// A second, independent guard on the same connection cell.  If it ever names a
+// different global, the snapshot follows neither: one of the two signatures
+// would be wrong, and reading the wrong object would produce a confident dump
+// of something that is not a NetClient.
+constexpr char kSend2Sig[] =
+    "48 83 EC 28 48 8B D1 48 8B 0D ?? ?? ?? ?? 48 85 C9 74 ?? "
+    "48 83 C4 28 E9 ?? ?? ?? ??";
+constexpr size_t kSend2Connection = 7;
+constexpr size_t kSend2Tail = 23;
+
+// 48 8D 15 ??..          lea  rdx, [rip+receiver]
+// B9 E6 02 00 00         mov  ecx, 0x2E6        ; SMSG_WARDEN_DATA
+// E8 ??..                call <SetMessageHandler>
+//
+// Not unique: three other sites load a .rdata address into rdx and call a
+// different function.  The discriminator is the lea target -- the WARDEN
+// registration is the one that names a .text address, the receive stand-in --
+// so this scans every match and keeps the one whose target is executable.
+constexpr char kRegistrationSig[] =
+    "48 8D 15 ?? ?? ?? ?? B9 E6 02 00 00 E8 ?? ?? ?? ??";
+constexpr size_t kRegistrationLea = 0;
+constexpr size_t kRegistrationCall = 12;
+
+// 48 83 EC 28            sub  rsp, 0x28
+// 48 8D 0D ??..          lea  rcx, [rip+s_wardenCritSect]
+// E8 ??..                call EnterCriticalSection
+// E8 ??..                call OsGetAsyncTimeMs
+// 48 8D 0D ??..          lea  rcx, [rip+s_wardenCritSect]
+// 89 05 ??..             mov  [rip+s_lastProcessTime], eax
+// 48 83 C4 28            add  rsp, 0x28
+// E9 ??..                jmp  LeaveCriticalSection
+//
+// The reference sampled five host globals from a fixed 32-bit address.  Those
+// do not exist in the 64-bit client; these two do, and they answer the same
+// question: when the Warden process function last ran.  The two
+// critical-section loads must agree or the decode is not this function.
+constexpr char kWardenProcessSig[] =
+    "48 83 EC 28 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? "
+    "48 8D 0D ?? ?? ?? ?? 89 05 ?? ?? ?? ?? 48 83 C4 28 E9 ?? ?? ?? ??";
+constexpr size_t kWardenCritsectFirst = 4;
+constexpr size_t kWardenCritsectSecond = 21;
+constexpr size_t kWardenLastProcessTime = 28;
+
+// The same polling function as MSVC emitted it in WowClient64:
+//
+//   48 83 EC 28                  sub  rsp, 0x28
+//   48 8D 0D ??..                lea  rcx, [rip+cWardenCritSect]
+//   FF 15 ??..                   call qword ptr [rip+EnterCriticalSection]
+//   E8 ??..                      call OsGetAsyncTimeMs
+//   8B 0D ??..                   mov  ecx, [rip+previous tick/limit]
+//   89 05 ??..                   mov  [rip+cLastProcessTime], eax
+//   85 C9                        test ecx, ecx
+//   ... extra pending/safety-gate logic ...
+//   48 8D 0D ??..                lea  rcx, [rip+cWardenCritSect]  (unlock)
+//   48 83 C4 28 48 FF 25 ??..    add rsp, 0x28; jmp [IAT Leave]
+//
+// The critical section is still loaded at +4 and the last-processed store is
+// still the six-byte `89 05 disp32` at +28, and the two globals keep the same
+// 0x38 separation as every Waystone image.  Because the body between the
+// store and the unlock varies, the shape check finds the second lea to the
+// same critical section inside the first 0x100 bytes by scanning the bytes,
+// as a structural confirmation that this really is the lock/unlock pair.
+constexpr char kWardenProcessSigMsvc[] =
+    "48 83 EC 28 48 8D 0D ?? ?? ?? ?? FF 15 ?? ?? ?? ?? E8 ?? ?? ?? ?? "
+    "8B 0D ?? ?? ?? ?? 89 05 ?? ?? ?? ?? 85 C9";
+constexpr size_t kWardenMsvcLeaveWindow = 0x100;
+
+// Async file-read waits (LogAsyncReads=1).  The 32-bit build hooked two stock
+// addresses; neither exists in a 64-bit image, so both functions are resolved
+// by signature here.  Each site has several code-generator spellings and the
+// TOTAL match count across them must be exactly one.  The signatures cover
+// whole prologues and the wait-loop entry, so a match names the function, not
+// a similar stub.
+//
+// AsyncFileReadWait:
+//   frame130 Waystone: push rbx; sub rsp,0x130; stack cookie at [rsp+0x120];
+//       s_waiting flag load/test/inc + counter store.
+//   frame20 Waystone: push rbx; sub rsp,0x20; the same s_waiting and counter
+//       stores without a stack cookie.
+//   MSVC WowClient64: test rcx,rcx; je early return; push rbx; sub rsp,0x130;
+//       stack cookie; indirect IAT calls for the logging helpers and the
+//       byte flag checks at [rbx+0x3d]/[rbx+0x3f].
+//
+// AsyncFileReadWaitAll:
+//   old Waystone: save rbx/rbp/rsi/rdi, sub rsp,0x40, status-callback verdict
+//       loop.
+//   new Waystone: push rbx, sub rsp,0x40, list-count/callback loop.
+//   Wow64: saves rbx/rbp/rsi/rdi, zeroes ebp before the SSE spills,
+//       list-count/callback loop.
+//   MSVC WowClient64: sub rsp,0x58, callback table loop, test ebx for the
+//       wait path.
+constexpr char kAsyncWaitFrame130Sig[] =
+    "40 53 48 81 EC 30 01 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 "
+    "48 89 84 24 20 01 00 00 8B 05 ?? ?? ?? ?? 48 8B D9 85 C0 74 ?? "
+    "48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 8B 05 ?? ?? ?? ?? FF C0 "
+    "48 8D 0D ?? ?? ?? ?? 89 05 ?? ?? ?? ?? E8 ?? ?? ?? ??";
+constexpr char kAsyncWaitFrame20Sig[] =
+    "40 53 48 83 EC 20 8B 05 ?? ?? ?? ?? 48 8B D9 85 C0 74 ?? "
+    "48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 8B 05 ?? ?? ?? ?? FF C0 "
+    "48 8D 0D ?? ?? ?? ?? 89 05 ?? ?? ?? ?? E8 ?? ?? ?? ??";
+constexpr char kAsyncWaitMsvcSig[] =
+    "48 85 C9 0F 84 ?? ?? ?? ?? 53 48 81 EC 30 01 00 00 48 8B 05 ?? ?? ?? ?? "
+    "48 33 C4 48 89 84 24 20 01 00 00 48 8B D9 48 8D 0D ?? ?? ?? ?? "
+    "FF 15 ?? ?? ?? ?? 80 7B 3D 00 74 ?? 48 8D 0D ?? ?? ?? ?? "
+    "FF 15 ?? ?? ?? ?? E9 ?? ?? ?? ?? 80 7B 3F 00";
+constexpr const char* const kAsyncWaitShapes[] = {
+    "frame130", "frame20", "msvc",
+};
+
+constexpr char kAsyncWaitAllOldSig[] =
+    "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 40 "
+    "0F 29 74 24 30 48 8D 0D ?? ?? ?? ?? 0F 29 7C 24 20 E8 ?? ?? ?? ?? "
+    "33 ED 8B DD 8B FD 39 1D ?? ?? ?? ?? 76 ??";
+constexpr char kAsyncWaitAllNewSig[] =
+    "40 53 48 83 EC 40 48 89 7C 24 50 48 8D 0D ?? ?? ?? ?? 33 FF 33 DB "
+    "E8 ?? ?? ?? ?? 85 C0 74 ?? 90 8B D7 48 8D 0D ?? ?? ?? ?? "
+    "E8 ?? ?? ?? ?? FF 10 48 8D 0D ?? ?? ?? ?? FF C7 03 D8 "
+    "E8 ?? ?? ?? ?? 3B F8 72 ??";
+constexpr char kAsyncWaitAllWow64Sig[] =
+    "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 40 33 ED "
+    "0F 29 74 24 30 8B DD 0F 29 7C 24 20 39 1D ?? ?? ?? ?? 8B FD 76 ?? "
+    "0F 1F 40 00 48 8B 05 ?? ?? ?? ?? 8B CB FF 14 C8";
+constexpr char kAsyncWaitAllMsvcSig[] =
+    "48 83 EC 58 44 8B 05 ?? ?? ?? ?? 0F 29 7C 24 30 48 89 5C 24 60 33 DB "
+    "48 89 7C 24 50 33 FF 45 85 C0 74 ?? 0F 1F 40 00 "
+    "66 0F 1F 84 00 00 00 00 00 48 8B 05 ?? ?? ?? ?? 48 8B 14 F8 "
+    "48 85 D2 74 ?? FF D2";
+constexpr const char* const kAsyncWaitAllShapes[] = {
+    "old", "new", "wow64-1101", "msvc",
+};
+
+// The target of an `E9 rel32` or `E8 rel32` at `opcode`.  The five bytes must
+// already be known to lie in .text: the caller checks before calling this.
+uint8_t* Rel32Target(uint8_t* opcode) {
+    int32_t rel = 0;
+    std::memcpy(&rel, opcode + 1, sizeof rel);
+    return opcode + 5 + rel;
+}
+
+// The target of a `89 05 disp32` (six bytes, displacement at +2).  The two
+// seven-byte RIP forms are pattern::RipTarget's; this one is not.
+uint8_t* RipTargetStoreDword(uint8_t* opcode) {
+    int32_t disp = 0;
+    std::memcpy(&disp, opcode + 2, sizeof disp);
+    return opcode + 6 + disp;
+}
+
+bool InText(const Sites& sites, const void* p, size_t n) {
+    if (sites.text_base == nullptr || p == nullptr) return false;
+    const uintptr_t at = reinterpret_cast<uintptr_t>(p);
+    const uintptr_t begin = reinterpret_cast<uintptr_t>(sites.text_base);
+    return at >= begin && at + n >= at && at + n <= begin + sites.text_size;
+}
+
+bool InImage(const Sites& sites, const void* p, size_t n) {
+    if (p == nullptr) return false;
+    const uintptr_t at = reinterpret_cast<uintptr_t>(p);
+    return sites.module_base != 0 && sites.module_end > sites.module_base &&
+           at >= sites.module_base && at + n >= at &&
+           at + n <= sites.module_end;
+}
+
+std::string Hex(uintptr_t value) {
+    char text[24];
+    std::snprintf(text, sizeof text, "0x%llX",
+                  static_cast<unsigned long long>(value));
+    return std::string(text);
+}
+
+void Log(Logger& logger, const report::Line& line) { logger.WriteLine(line); }
+
+void LogRva(Logger& logger, const Sites& sites, const char* name,
+            const void* site, const std::string& detail) {
+    const unsigned long long rva =
+        static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(site) -
+                                        sites.module_base);
+    char rva_text[24];
+    std::snprintf(rva_text, sizeof rva_text, "0x%llX", rva);
+    Log(logger, report::SiteResolvedLine(name, rva_text, detail.c_str()));
+}
+
+void LogDisabled(Logger& logger, const char* name, const std::string& why) {
+    Log(logger, report::SiteDisabledLine(name, why.c_str()));
+}
+
+bool ResolveSetMessageHandler(Sites& sites, Logger& logger) {
+    std::string error;
+    uint8_t* const site = pattern::Unique(
+        sites.text_base, sites.text_size, kSetMessageHandlerSig,
+        "ClientServices::SetMessageHandler", nullptr, error);
+    if (site == nullptr) {
+        LogDisabled(logger, "SetMessageHandler", error);
+        return false;
+    }
+
+    if (!InText(sites, site + kSetMessageHandlerTail, 5)) {
+        LogDisabled(logger, "SetMessageHandler",
+                    "the tail jump leaves .text");
+        return false;
+    }
+    uint8_t* const leaf = Rel32Target(site + kSetMessageHandlerTail);
+    // 28 bytes covers both the plain 20-byte leaf and the MSVC bounded leaf
+    // (8-byte guard + the same 20-byte body).
+    if (!InText(sites, leaf, 28)) {
+        LogDisabled(logger, "SetMessageHandler",
+                    "the tail target leaves .text");
+        return false;
+    }
+
+    sitechecks::DispatchLeaf decoded;
+    const char* why = "";
+    if (!sitechecks::DecodeDispatchLeaf(leaf, 28, decoded, &why)) {
+        LogDisabled(logger, "SetMessageHandler", why);
+        return false;
+    }
+    if (!sitechecks::PlausibleOffsets(decoded.handler_off, decoded.arg_off,
+                                      &why)) {
+        LogDisabled(logger, "SetMessageHandler", why);
+        return false;
+    }
+    uint32_t netstate_off = 0;
+    if (!sitechecks::DeriveNetstateOffset(decoded.handler_off, netstate_off,
+                                          &why)) {
+        LogDisabled(logger, "SetMessageHandler", why);
+        return false;
+    }
+
+    uint8_t** const connection = reinterpret_cast<uint8_t**>(
+        pattern::RipTarget(site + kSetMessageHandlerConnection,
+                           pattern::kRipDispLast));
+    if ((reinterpret_cast<uintptr_t>(connection) % sizeof(void*)) != 0 ||
+        !InImage(sites, connection, sizeof(void*)) ||
+        !memory::IsWritableRange(connection, sizeof(void*))) {
+        LogDisabled(logger, "SetMessageHandler",
+                    "the connection load does not land on an aligned writable "
+                    "cell inside the main image");
+        return false;
+    }
+
+    sites.set_message_handler = site;
+    sites.connection_slot = connection;
+    sites.handler_leaf = leaf;
+    sites.handler_off = decoded.handler_off;
+    sites.arg_off = decoded.arg_off;
+    sites.netstate_off = netstate_off;
+    LogRva(logger, sites, "SetMessageHandler", site,
+           "connection=" + Hex(reinterpret_cast<uintptr_t>(connection)) +
+               " handler_off=" + Hex(decoded.handler_off) +
+               " arg_off=" + Hex(decoded.arg_off) +
+               " netstate_off=" + Hex(netstate_off) +
+               (decoded.bounded ? " leaf=bounded" : " leaf=plain"));
+    return true;
+}
+
+bool ResolveSend2(Sites& sites, Logger& logger, bool* same_connection) {
+    *same_connection = false;
+    std::string error;
+    uint8_t* const site =
+        pattern::Unique(sites.text_base, sites.text_size, kSend2Sig,
+                        "ClientServices::Send2", nullptr, error);
+    if (site == nullptr) {
+        LogDisabled(logger, "Send2", error);
+        return false;
+    }
+    if (!InText(sites, site + kSend2Tail, 5)) {
+        LogDisabled(logger, "Send2", "the tail jump leaves .text");
+        return false;
+    }
+    uint8_t* const tail = Rel32Target(site + kSend2Tail);
+    if (!InText(sites, tail, 1)) {
+        LogDisabled(logger, "Send2", "the tail target leaves .text");
+        return false;
+    }
+    uint8_t** const connection = reinterpret_cast<uint8_t**>(
+        pattern::RipTarget(site + kSend2Connection, pattern::kRipDispLast));
+    if ((reinterpret_cast<uintptr_t>(connection) % sizeof(void*)) != 0 ||
+        !InImage(sites, connection, sizeof(void*)) ||
+        !memory::IsWritableRange(connection, sizeof(void*))) {
+        LogDisabled(logger, "Send2",
+                    "the connection load does not land on an aligned writable "
+                    "cell inside the main image");
+        return false;
+    }
+
+    sites.send2 = site;
+    *same_connection =
+        sites.connection_slot != nullptr && connection == sites.connection_slot;
+    LogRva(logger, sites, "Send2", site,
+           "connection=" + Hex(reinterpret_cast<uintptr_t>(connection)));
+    return true;
+}
+
+bool ResolveRegistration(Sites& sites, Logger& logger) {
+    pattern::Signature signature;
+    if (!pattern::Compile(kRegistrationSig, signature)) {
+        LogDisabled(logger, "WardenRegistration",
+                    "the registration signature failed to compile");
+        return false;
+    }
+    const std::vector<size_t> hits =
+        pattern::Scan(sites.text_base, sites.text_size, signature);
+
+    uint8_t* found = nullptr;
+    int executable_targets = 0;
+    for (size_t offset : hits) {
+        uint8_t* const candidate = sites.text_base + offset;
+        uint8_t* const target = pattern::RipTarget(
+            candidate + kRegistrationLea, pattern::kRipDispLast);
+        if (!InText(sites, target, 1)) continue;
+        ++executable_targets;
+        if (executable_targets == 1) found = candidate;
+    }
+    if (executable_targets != 1) {
+        char why[128];
+        std::snprintf(why, sizeof why,
+                      "%d of %d matches load a .text address into rdx, "
+                      "expected exactly one",
+                      executable_targets, static_cast<int>(hits.size()));
+        LogDisabled(logger, "WardenRegistration", why);
+        return false;
+    }
+
+    uint8_t* const receiver = pattern::RipTarget(
+        found + kRegistrationLea, pattern::kRipDispLast);
+    sites.registration_site = found;
+    sites.receiver = receiver;
+    sites.receiver_ok = true;
+    LogRva(logger, sites, "WardenRegistration", found,
+           "receiver=" + Hex(reinterpret_cast<uintptr_t>(receiver)));
+
+    if (sites.set_message_handler == nullptr) {
+        LogDisabled(logger, "WardenRegistration",
+                    "SetMessageHandler is unavailable, so the registration's "
+                    "call target cannot be confirmed");
+        return false;
+    }
+    if (!InText(sites, found + kRegistrationCall, 5)) {
+        LogDisabled(logger, "WardenRegistration",
+                    "the registration's call leaves .text");
+        return false;
+    }
+    uint8_t* const called = Rel32Target(found + kRegistrationCall);
+    if (called != sites.set_message_handler) {
+        LogDisabled(logger, "WardenRegistration",
+                    "the registration's call target is not SetMessageHandler");
+        return false;
+    }
+    sites.registration_ok = true;
+    return true;
+}
+
+// Resolve a site that has more than one measured code-generator spelling.
+// Every spelling is scanned and the TOTAL match count must be exactly one; a
+// signature that matches once in each spelling is still ambiguous.  `which`
+// receives the index of the spelling that matched.
+uint8_t* ResolveUniqueAny(const Sites& sites, const char* const* signatures,
+                          size_t count, const char* name, int& which,
+                          std::string& error) {
+    size_t total = 0;
+    uint8_t* found = nullptr;
+    int found_which = -1;
+    for (size_t i = 0; i < count; ++i) {
+        pattern::Signature compiled;
+        if (!pattern::Compile(signatures[i], compiled)) {
+            error = std::string("the ") + name + " signature failed to compile "
+                    "(internal error)";
+            return nullptr;
+        }
+        const std::vector<size_t> hits =
+            pattern::Scan(sites.text_base, sites.text_size, compiled);
+        if (!hits.empty() && found == nullptr) {
+            found = sites.text_base + hits[0];
+            found_which = static_cast<int>(i);
+        }
+        total += hits.size();
+    }
+    if (total == 0) {
+        error = std::string(name) + " signature not found in any known "
+                "spelling -- the client layout has changed";
+        return nullptr;
+    }
+    if (total > 1) {
+        error = std::string(name) + " signature is ambiguous (" +
+                std::to_string(total) + " matches across " +
+                std::to_string(count) + " spellings); refusing to guess";
+        return nullptr;
+    }
+    which = found_which;
+    return found;
+}
+
+bool ResolveAsyncWait(Sites& sites, Logger& logger) {
+    const char* const signatures[] = {
+        kAsyncWaitFrame130Sig, kAsyncWaitFrame20Sig, kAsyncWaitMsvcSig,
+    };
+    int variant = -1;
+    std::string error;
+    uint8_t* const site = ResolveUniqueAny(
+        sites, signatures, sizeof(signatures) / sizeof(signatures[0]),
+        "AsyncFileReadWait", variant, error);
+    if (site == nullptr) {
+        LogDisabled(logger, "AsyncFileReadWait", error);
+        return false;
+    }
+    sites.async_wait = site;
+    sites.async_wait_shape = static_cast<uint32_t>(variant + 1);
+    LogRva(logger, sites, "AsyncFileReadWait", site,
+           std::string("shape=") + kAsyncWaitShapes[variant]);
+    return true;
+}
+
+bool ResolveAsyncWaitAll(Sites& sites, Logger& logger) {
+    const char* const signatures[] = {
+        kAsyncWaitAllOldSig, kAsyncWaitAllNewSig, kAsyncWaitAllWow64Sig,
+        kAsyncWaitAllMsvcSig,
+    };
+    int variant = -1;
+    std::string error;
+    uint8_t* const site = ResolveUniqueAny(
+        sites, signatures, sizeof(signatures) / sizeof(signatures[0]),
+        "AsyncFileReadWaitAll", variant, error);
+    if (site == nullptr) {
+        LogDisabled(logger, "AsyncFileReadWaitAll", error);
+        return false;
+    }
+    sites.async_wait_all = site;
+    sites.async_wait_all_shape = static_cast<uint32_t>(variant + 1);
+    LogRva(logger, sites, "AsyncFileReadWaitAll", site,
+           std::string("shape=") + kAsyncWaitAllShapes[variant]);
+    return true;
+}
+
+bool ResolveWardenProcess(Sites& sites, Logger& logger) {
+    const char* const signatures[] = {kWardenProcessSig,
+                                      kWardenProcessSigMsvc};
+    int variant = -1;
+    std::string error;
+    uint8_t* const site = ResolveUniqueAny(
+        sites, signatures, sizeof(signatures) / sizeof(signatures[0]),
+        "WardenClient::Process", variant, error);
+    if (site == nullptr) {
+        LogDisabled(logger, "WardenProcess", error);
+        return false;
+    }
+
+    uint8_t* const first = pattern::RipTarget(
+        site + kWardenCritsectFirst, pattern::kRipDispLast);
+    if (variant == 0) {
+        uint8_t* const second = pattern::RipTarget(
+            site + kWardenCritsectSecond, pattern::kRipDispLast);
+        if (first != second) {
+            LogDisabled(logger, "WardenProcess",
+                        "the two critical-section loads disagree");
+            return false;
+        }
+    } else {
+        // MSVC body: the unlock path reloads the same critical section into
+        // rcx later in the function.  The body between the timestamp store
+        // and the unlock varies, so scan the first 0x100 bytes for a second
+        // `48 8D 0D disp32` targeting exactly the first lea's address.
+        const uintptr_t begin = reinterpret_cast<uintptr_t>(sites.text_base);
+        const uintptr_t at = reinterpret_cast<uintptr_t>(site);
+        const size_t available =
+            (at >= begin && at < begin + sites.text_size)
+                ? static_cast<size_t>(begin + sites.text_size - at)
+                : 0;
+        const size_t window = available < kWardenMsvcLeaveWindow
+                                  ? available
+                                  : kWardenMsvcLeaveWindow;
+        bool second_seen = false;
+        for (size_t i = 8; i + 7 <= window; ++i) {
+            if (site[i] == 0x48 && site[i + 1] == 0x8D &&
+                site[i + 2] == 0x0D) {
+                int32_t disp = 0;
+                std::memcpy(&disp, site + i + 3, sizeof disp);
+                uint8_t* const target = site + i + 7 + disp;
+                if (target == first) {
+                    second_seen = true;
+                    break;
+                }
+            }
+        }
+        if (!second_seen) {
+            LogDisabled(logger, "WardenProcess",
+                        "the MSVC-shaped body has no second critical-section "
+                        "load inside its first 0x100 bytes");
+            return false;
+        }
+    }
+    uint8_t* const last_process =
+        RipTargetStoreDword(site + kWardenLastProcessTime);
+
+    const uintptr_t critsect = reinterpret_cast<uintptr_t>(first);
+    const uintptr_t last_process_time = reinterpret_cast<uintptr_t>(last_process);
+    const char* why = "";
+    if (!sitechecks::WardenGlobalsAdjacent(critsect, last_process_time, &why)) {
+        LogDisabled(logger, "WardenProcess", why);
+        return false;
+    }
+    if ((critsect % 8) != 0 || (last_process_time % 4) != 0) {
+        LogDisabled(logger, "WardenProcess",
+                    "the decoded Warden globals are not naturally aligned");
+        return false;
+    }
+    if (!memory::IsWritableRange(first, 8) ||
+        !memory::IsWritableRange(last_process, 4)) {
+        LogDisabled(logger, "WardenProcess",
+                    "the decoded Warden globals are not writable data");
+        return false;
+    }
+
+    sites.warden_process = site;
+    sites.warden_critsect = critsect;
+    sites.warden_last_process_time = last_process_time;
+    sites.warden_shape = variant == 0 ? 1 : 2;
+    LogRva(logger, sites, "WardenProcess", site,
+           "critsect=" + Hex(critsect) +
+               " lastProcessTime=" + Hex(last_process_time) +
+               (variant == 0 ? " shape=legacy" : " shape=msvc"));
+    return true;
+}
+
+}  // namespace
+
+void ResolveSites(Sites& sites, Logger& logger, uintptr_t module_base,
+                  uintptr_t module_end) {
+    sites = Sites{};
+    sites.module_base = module_base;
+    sites.module_end = module_end;
+
+    uint8_t* text = nullptr;
+    size_t size = 0;
+    if (!pattern::CodeSection(text, size)) {
+        const std::string why =
+            "the main image's .text could not be read; the signatures can "
+            "only be scanned inside the client";
+        for (const char* name : {"SetMessageHandler", "Send2",
+                                 "WardenRegistration", "WardenProcess",
+                                 "AsyncFileReadWait",
+                                 "AsyncFileReadWaitAll"}) {
+            LogDisabled(logger, name, why);
+        }
+        return;
+    }
+    sites.text_base = text;
+    sites.text_size = size;
+
+    const bool set_handler_ok = ResolveSetMessageHandler(sites, logger);
+    bool same_connection = false;
+    const bool send2_ok = ResolveSend2(sites, logger, &same_connection);
+    if (set_handler_ok && send2_ok && !same_connection) {
+        LogDisabled(logger, "Send2",
+                    "Send2 guards a different connection global from "
+                    "SetMessageHandler; the netclient snapshot is disabled "
+                    "rather than reading one and reporting the other");
+    }
+    sites.netclient_ok = set_handler_ok && send2_ok && same_connection;
+
+    sites.registration_ok = ResolveRegistration(sites, logger);
+    sites.warden_ok = ResolveWardenProcess(sites, logger);
+    sites.async_wait_ok = ResolveAsyncWait(sites, logger);
+    sites.async_wait_all_ok = ResolveAsyncWaitAll(sites, logger);
+
+    Log(logger, report::SitesSummaryLine(sites.netclient_ok, sites.warden_ok,
+                                         sites.receiver_ok,
+                                         sites.registration_ok));
+}
+
+}  // namespace deeptrace

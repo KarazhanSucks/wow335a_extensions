@@ -1,0 +1,16 @@
+# Build outputs
+bin/
+dist/
+*.o
+*.exp
+*.lib
+*.pdb
+*.ilk
+
+# Runtime output
+*.log
+dll_loader.log
+
+# OS generated
+.DS_Store
+Thumbs.db

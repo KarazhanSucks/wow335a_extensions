@@ -8,7 +8,83 @@ component is versioned independently: the x86 loader's version lives in
 line of its own log (`dll_loader.log` / `dll_loader_64.log` /
 `global_wtf_64.log` / `mail_fix_64.log` / `billy_fixes_64.log` /
 `deep_trace.log` / `deep_trace_64.log` / `crash_logs\session_*.log` /
-`crash_logs_64\session_*.log`).
+`crash_logs_64\session_*.log` / `wow_sqlite.log` / `wow_sqlite_64.log`).
+
+## wow_sqlite (dual-arch plugin)
+
+### 0.1.0 — 2026-12-26
+
+- Initial versioned release of the dual-architecture `wow_sqlite` plugin,
+  bringing the 32-bit build (`wow_sqlite.dll` + `wow_sqlite.ini`, loaded by
+  `loaders/x86`) and the 64-bit build (`wow_sqlite_64.dll` +
+  `wow_sqlite_64.ini`, loaded by `loaders/x64`) together in one plugin with a
+  shared version, plus the `LibSQLite-1.0` Lua 5.1 addon library, the
+  `SqliteProbe` example addon and the vendored SQLite 3.54.1 amalgamation
+  (`third_party/sqlite/`, public domain).
+- Native half of `LibSQLite-1.0`: publishes one Lua global,
+  `WOWSQLITE_NATIVE(opcode, ...)`, a single opcode-dispatched C function
+  (ABI 1, 31 opcodes: database open/close/exec/prepare/finalize, binds,
+  step/reset/clear bindings, column metadata/values, error text/code,
+  changes, last insert rowid, busy timeout, parameter metadata, backup,
+  SQLite version, ABI version). The Lua library turns it into a normal
+  database API and falls back to SavedVariables when the DLL is absent or
+  refuses registration.
+- Embedded SQLite 3.54.1 compiled identically in both builds (WAL, FTS5,
+  JSON1; `SQLITE_THREADSAFE=1`, `SQLITE_OMIT_LOAD_EXTENSION`, `SQLITE_DQS=0`,
+  `SQLITE_DEFAULT_MEMSTATUS=0`, `SQLITE_LIKE_DOESNT_MATCH_BLOBS`,
+  `SQLITE_OMIT_DEPRECATED`, `SQLITE_OMIT_SHARED_CACHE`,
+  `SQLITE_DEFAULT_WAL_SYNCHRONOUS=1`).
+- Generation-checked database/statement handle tables (64 databases, 4096
+  statements), input caps (1 MiB SQL, 64 MiB text/blob value, 4096-byte
+  path), and a shared path sandbox: `:memory:`/`file::memory:` mapped to
+  memory, other `file:` URIs rejected, `/` normalized, relative paths
+  resolved against the game directory, absolute paths opt-in, escapes
+  rejected via `GetFullPathNameA`, missing parent folders optional.
+- Same six `[wow_sqlite]` keys, defaults and `GetPrivateProfileIntA` reader in
+  both builds: `Enabled=1`, `Log=1` (shipped ini `0`),
+  `RestrictToGameDir=1`, `AllowAbsolutePaths=0`, `CreateDirectories=1`,
+  `DefaultBusyTimeoutMs=5000`; config and log names derive from the DLL
+  (`wow_sqlite.ini`/`wow_sqlite.log` vs `wow_sqlite_64.ini`/
+  `wow_sqlite_64.log`).
+- Same registration flow in both builds: pass-through IAT hook on the main
+  module's `PeekMessageA` installed from `DllMain`, `WOWSQLITE_NATIVE`
+  published on the pump thread once the client's Lua state exists and the
+  stack is empty, one-second retry throttle, and the hook stays installed to
+  detect a `/reload` or world entry (new or reused `lua_State*`) and publish
+  again.
+- 32-bit build: monolithic sources over the verified stock 3.3.5a (build
+  12340) Lua addresses (state global `0x00D3F78C`, Lua C API
+  `0x0084DBD0`–`0x0084E900`, TLS index `0x00D439BC`), with a runtime byte
+  gate that accepts detoured entries (`E9`/`EB`, `FF 25`, `push imm32; ret`)
+  but refuses a different client build; exports `ModuleInitialize()` and
+  `luaopen_wow_sqlite()`.
+- 64-bit build: modular sources with no client address compiled in —
+  all thirteen Lua C API functions and `FrameScript_RegisterFunction`
+  resolved by full-body signature for Waystone (Lua 5.1) and `WowClient64`
+  (LuaJIT 2.1 GC64, two spellings), with structural cross-checks and
+  unique-match requirements; the `lua_State*` global, TLS chain and
+  `OsValidateFunctionPointer` targets derived from the image's own bytes;
+  the client's two cached `.text` bounds widened to `0x1` /
+  `0x00007FFFFFFFFFFF` after proof and read-back; pump ticks throttled to
+  100 ms with same-address state re-checks; exports
+  `ModuleInitialize(HMODULE)` and `luaopen_wow_sqlite()`.
+- Both builds fail closed: an unknown client build logs why and refuses to
+  publish, leaving `LibSQLite-1.0` on its SavedVariables fallback.
+- Off-game ABI host tests (fake Lua 5.1 state, real SQLite, every opcode)
+  run under Wine: 32-bit build 572 checks / 0 failures, 64-bit build 698
+  checks / 0 failures; log smoke runs confirm the version banner is the first
+  log line.
+- Shared plugin version `0.1.0` and config/site format version `1` in
+  `src/wow_sqlite_version.h`, logged in the first line of `wow_sqlite.log`
+  and `wow_sqlite_64.log`.
+- Builds with MinGW-w64 (`make all`, or `make x86` / `make x64`) into
+  `bin/x86/wow_sqlite.dll` + `wow_sqlite.ini` + `LibSQLite-1.0.lua` and
+  `bin/x64/wow_sqlite_64.dll` + `wow_sqlite_64.ini` + `LibSQLite-1.0.lua`,
+  statically linked and importing only system DLLs.
+- Top-level `make all` builds both architectures; `make dist-x86` and
+  `make dist-x64` stage the matching plugin files into `dist/<arch>/plugins/`;
+  CI builds each architecture in its own job and uploads
+  `wow-plugin-wow-sqlite-x86` and `wow-plugin-wow-sqlite-x64`.
 
 ## crash_log (dual-arch plugin)
 

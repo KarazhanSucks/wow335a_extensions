@@ -15,7 +15,8 @@ wow335a_extensions/
 │   ├── plugins/mail_fix.md  # mail_fix plugin implementation reference
 │   ├── plugins/billy_fixes.md # billy_fixes plugin implementation reference
 │   ├── plugins/deep_trace.md # deep_trace plugin implementation reference (x86 + x64)
-│   └── plugins/crash_log.md  # crash_log plugin implementation reference (x86 + x64)
+│   ├── plugins/crash_log.md  # crash_log plugin implementation reference (x86 + x64)
+│   └── plugins/wow_sqlite.md # wow_sqlite plugin implementation reference (x86 + x64)
 ├── loaders/
 │   ├── x86/                 # 32-bit client loader (version.dll proxy + plugin manifest)
 │   └── x64/                 # 64-bit client loader (VCRUNTIME140_1.dll proxy + plugin manifest)
@@ -24,7 +25,8 @@ wow335a_extensions/
 │   ├── mail_fix/            # 64-bit-only plugin: removes the mailbox refresh throttle
 │   ├── billy_fixes/         # 64-bit-only plugin: Billy Hoyle's default patch set
 │   ├── deep_trace/          # dual-arch plugin: passive execution tracer (x86 + x64)
-│   └── crash_log/           # dual-arch plugin: passive crash logger + file-access tracer (x86 + x64)
+│   ├── crash_log/           # dual-arch plugin: passive crash logger + file-access tracer (x86 + x64)
+│   └── wow_sqlite/          # dual-arch plugin: SQLite bridge for addons + LibSQLite-1.0 (x86 + x64)
 ├── Makefile                 # top-level build + dist/ staging
 ├── .github/workflows/       # CI
 ├── CHANGELOG.md             # component versions and changes
@@ -148,12 +150,25 @@ Current plugins:
   trace); the x86 build uses the verified stock 3.3.5a addresses and the x64
   build resolves its sites by signature. Reference:
   [`plugins/crash_log.md`](plugins/crash_log.md).
+- `plugins/wow_sqlite/` — **both architectures**: `bin/x86/wow_sqlite.dll` +
+  `wow_sqlite.ini` + `LibSQLite-1.0.lua` loaded by `loaders/x86` via
+  `plugins.ini`, and `bin/x64/wow_sqlite_64.dll` + `wow_sqlite_64.ini` +
+  `LibSQLite-1.0.lua` loaded by `loaders/x64` via `plugins_64.ini`. SQLite
+  3.54.1 bridge that publishes the single `WOWSQLITE_NATIVE` Lua global
+  (ABI 1, 31 opcodes) through a pass-through `PeekMessageA` IAT hook, plus the
+  pure Lua `LibSQLite-1.0` addon library; the x86 build uses the verified
+  stock 3.3.5a Lua addresses checked at run time and the x64 build resolves
+  its sites (and widens the client's Lua function-pointer validator) by
+  signature and structure; an unknown client build is refused, leaving the
+  library on its SavedVariables fallback. Reference:
+  [`plugins/wow_sqlite.md`](plugins/wow_sqlite.md).
 
 Plugin versions live in each plugin's `src/<name>_version.h`, are printed in
 the first line of the plugin's own log (`global_wtf_64.log` /
 `mail_fix_64.log` / `billy_fixes_64.log` / `deep_trace.log` /
 `deep_trace_64.log` / `crash_logs\session_*.log` /
-`crash_logs_64\session_*.log`) and recorded in `CHANGELOG.md`.
+`crash_logs_64\session_*.log` / `wow_sqlite.log` / `wow_sqlite_64.log`) and
+recorded in `CHANGELOG.md`.
 
 ### Deployment
 
@@ -190,13 +205,15 @@ the same. First-party plugins live under `plugins/` and are referenced in
 `plugins.ini` with relative paths such as
 `my_plugin = plugins\my_plugin.dll` (the 32-bit tracer and crash logger are
 `deep_trace = plugins\deep_trace.dll` and
-`crash_log = plugins\crash_log.dll`); x64 first-party plugins go under
+`crash_log = plugins\crash_log.dll` and
+`wow_sqlite = plugins\wow_sqlite.dll`); x64 first-party plugins go under
 `plugins/` as well and are referenced in `plugins_64.ini` with relative
 paths such as `global_wtf = plugins\global_wtf_64.dll`,
 `mail_fix = plugins\mail_fix_64.dll`,
 `billy_fixes = plugins\billy_fixes_64.dll`,
 `deep_trace = plugins\deep_trace_64.dll` or
-`crash_log = plugins\crash_log_64.dll` (the x64 loader uses
+`crash_log = plugins\crash_log_64.dll` or
+`wow_sqlite = plugins\wow_sqlite_64.dll` (the x64 loader uses
 `SetCurrentDirectoryA`/`SetDllDirectoryA` to the game folder rather than
 `LOAD_WITH_ALTERED_SEARCH_PATH`). A folder shared by the 32-bit and 64-bit
 clients holds both proxies and both manifests; Windows maps only the proxy
@@ -233,12 +250,14 @@ Rules that keep this simple:
   `plugins/mail_fix/src/mail_fix_version.h`,
   `plugins/billy_fixes/src/billy_fixes_version.h`,
   `plugins/deep_trace/src/deep_trace_version.h` and
-  `plugins/crash_log/src/crash_log_version.h`, shared by both architectures of
-  their plugin); each is logged in the first line of its own log
+  `plugins/crash_log/src/crash_log_version.h` and
+  `plugins/wow_sqlite/src/wow_sqlite_version.h`, shared by both architectures
+  of their plugin); each is logged in the first line of its own log
   (`dll_loader.log` / `dll_loader_64.log` / `global_wtf_64.log` /
   `mail_fix_64.log` / `billy_fixes_64.log` / `deep_trace.log` /
   `deep_trace_64.log` / `crash_logs\session_*.log` /
-  `crash_logs_64\session_*.log`) and recorded in `CHANGELOG.md`.
+  `crash_logs_64\session_*.log` / `wow_sqlite.log` / `wow_sqlite_64.log`) and
+  recorded in `CHANGELOG.md`.
 
 ### Documentation
 

@@ -36,6 +36,7 @@ all:
 	$(MAKE) -C plugins/billy_fixes all
 	$(MAKE) -C plugins/deep_trace all
 	$(MAKE) -C plugins/crash_log all
+	$(MAKE) -C plugins/wow_sqlite all
 
 dist: $(addprefix dist-,$(ARCHS))
 
@@ -89,4 +90,5 @@ clean:
 	$(MAKE) -C plugins/billy_fixes clean
 	$(MAKE) -C plugins/deep_trace clean
 	$(MAKE) -C plugins/crash_log clean
+	$(MAKE) -C plugins/wow_sqlite clean
 	rm -rf dist

@@ -67,6 +67,18 @@ version 0.1.0. The crash report format follows the
 design (MIT License, Copyright (c) 2026 Aleksander); no code from that
 project is included. See [`docs/plugins/crash_log.md`](docs/plugins/crash_log.md).
 
+## Plugin (wow_sqlite)
+
+The `plugins/wow_sqlite` plugin combines the earlier 32-bit SQLite bridge
+(`wow_sqlite.dll`, built for the stock 3.3.5a client) with its 64-bit
+counterpart (`wow_sqlite_64.dll`, reimplemented with signature-resolved
+client sites for 64-bit clients), together with the `LibSQLite-1.0` Lua 5.1
+addon library, the `SqliteProbe` example addon and the vendored SQLite 3.54.1
+amalgamation (`third_party/sqlite/`). Both architectures are maintained here
+from version 0.1.0. SQLite is in the public domain; see the header of
+`third_party/sqlite/sqlite3.h` and `third_party/sqlite/README.md`. See
+[`docs/plugins/wow_sqlite.md`](docs/plugins/wow_sqlite.md).
+
 ## License
 
 This repository's own code and documentation are released under the WTFPL+

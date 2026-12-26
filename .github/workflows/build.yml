@@ -239,3 +239,56 @@ jobs:
           path: |
             plugins/crash_log/bin/x64/crash_log_64.dll
             plugins/crash_log/bin/x64/crash_log_64.ini
+
+
+  build-mingw-x86-wow-sqlite:
+    name: Linux MinGW (i686-w64-mingw32) — wow_sqlite plugin
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install MinGW-w64
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++-mingw-w64-i686 make
+
+      - name: Build with Make
+        working-directory: plugins/wow_sqlite
+        run: |
+          make x86
+
+      - name: Upload Binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: wow-plugin-wow-sqlite-x86
+          path: |
+            plugins/wow_sqlite/bin/x86/wow_sqlite.dll
+            plugins/wow_sqlite/bin/x86/wow_sqlite.ini
+            plugins/wow_sqlite/bin/x86/LibSQLite-1.0.lua
+
+  build-mingw-x64-wow-sqlite:
+    name: Linux MinGW (x86_64-w64-mingw32) — wow_sqlite plugin
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install MinGW-w64
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++-mingw-w64-x86-64 make
+
+      - name: Build with Make
+        working-directory: plugins/wow_sqlite
+        run: |
+          make x64
+
+      - name: Upload Binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: wow-plugin-wow-sqlite-x64
+          path: |
+            plugins/wow_sqlite/bin/x64/wow_sqlite_64.dll
+            plugins/wow_sqlite/bin/x64/wow_sqlite_64.ini
+            plugins/wow_sqlite/bin/x64/LibSQLite-1.0.lua

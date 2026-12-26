@@ -1,0 +1,116 @@
+name: Build WoW 3.3.5a Loaders
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-mingw-x86:
+    name: Linux MinGW (i686-w64-mingw32)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install MinGW-w64
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++-mingw-w64-i686 make
+
+      - name: Build with Make
+        working-directory: loaders/x86
+        run: |
+          make all
+
+      - name: Stage deployment overlay
+        run: |
+          make dist-x86
+
+      - name: Upload Binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: wow-dll-loader-mingw-x86
+          path: |
+            dist/x86/version.dll
+            dist/x86/plugins.ini
+
+  build-mingw-x64:
+    name: Linux MinGW (x86_64-w64-mingw32)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install MinGW-w64
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++-mingw-w64-x86-64 make
+
+      - name: Build with Make
+        working-directory: loaders/x64
+        run: |
+          make all
+
+      - name: Stage deployment overlay
+        run: |
+          make dist-x64
+
+      - name: Upload Binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: wow-dll-loader-mingw-x64
+          path: |
+            dist/x64/VCRUNTIME140_1.dll
+            dist/x64/plugins_64.ini
+
+  build-mingw-x64-global-wtf:
+    name: Linux MinGW (x86_64-w64-mingw32) — global_wtf plugin
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install MinGW-w64
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++-mingw-w64-x86-64 make
+
+      - name: Build with Make
+        working-directory: plugins/global_wtf
+        run: |
+          make all
+
+      - name: Upload Binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: wow-plugin-global-wtf-x64
+          path: |
+            plugins/global_wtf/bin/x64/global_wtf_64.dll
+
+  build-mingw-x64-mail-fix:
+    name: Linux MinGW (x86_64-w64-mingw32) — mail_fix plugin
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install MinGW-w64
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++-mingw-w64-x86-64 make
+
+      - name: Build with Make
+        working-directory: plugins/mail_fix
+        run: |
+          make all
+
+      - name: Upload Binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: wow-plugin-mail-fix-x64
+          path: |
+            plugins/mail_fix/bin/x64/mail_fix_64.dll
+            plugins/mail_fix/bin/x64/mail_fix_64.ini

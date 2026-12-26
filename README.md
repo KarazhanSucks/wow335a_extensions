@@ -1,0 +1,124 @@
+# wow335a_extensions
+
+Source for loaders and plugins for the World of Warcraft 3.3.5a client
+(32-bit x86, and x64 where applicable).
+
+## Repository layout
+
+```text
+docs/
+  architecture.md        # repo-wide layout, conventions, design rules
+  loaders/x86.md         # full implementation documentation for the x86 loader
+  loaders/x64.md         # full implementation documentation for the x64 loader
+  plugins/global_wtf.md  # full implementation documentation for the global_wtf plugin
+  plugins/mail_fix.md    # full implementation documentation for the mail_fix plugin
+loaders/
+  x86/                   # 32-bit client: version.dll proxy loader + plugin manifest
+  x64/                   # 64-bit client: VCRUNTIME140_1.dll proxy loader + plugin manifest
+plugins/
+  global_wtf/            # x64 plugin: share WTF\Account\global SavedVariables across accounts
+  mail_fix/              # x64 plugin: remove the 60-second mailbox refresh throttle
+```
+
+## Loaders
+
+| Path | Target | Artifacts | Build |
+|---|---|---|---|
+| [`loaders/x86`](loaders/x86/README.md) | 3.3.5a x86 (build 12340) | `version.dll`, `plugins.ini` | MinGW-w64 i686 + `make` |
+| [`loaders/x64`](loaders/x64/README.md) | 3.3.5a x64 (64-bit clients: Waystone, WowClient64) | `VCRUNTIME140_1.dll`, `plugins_64.ini` | MinGW-w64 x86_64 + `make` |
+
+Build a loader locally:
+
+```sh
+cd loaders/x86
+make all
+cd ../x64
+make all
+```
+
+or via CI (`.github/workflows/build.yml`, Linux MinGW and uploads artifacts).
+
+## Plugins
+
+| Path | Target | Artifacts | Build |
+|---|---|---|---|
+| [`plugins/global_wtf`](plugins/global_wtf/README.md) | 3.3.5a x64 (Waystone, WowClient64) — **64-bit only** | `global_wtf_64.dll` | MinGW-w64 x86_64 + `make` |
+| [`plugins/mail_fix`](plugins/mail_fix/README.md) | 3.3.5a x64 (Waystone, WowClient64) — **64-bit only** | `mail_fix_64.dll`, `mail_fix_64.ini` | MinGW-w64 x86_64 + `make` |
+
+Build a plugin locally:
+
+```sh
+cd plugins/global_wtf
+make all        # bin/x64/global_wtf_64.dll
+cd ../mail_fix
+make all        # bin/x64/mail_fix_64.dll + bin/x64/mail_fix_64.ini
+```
+
+The top-level `make all` builds both loaders and both plugins. List installed
+plugins in the loader manifest (e.g.
+`global_wtf = plugins\global_wtf_64.dll` and
+`mail_fix = plugins\mail_fix_64.dll` in `plugins_64.ini`).
+
+## Deploy
+
+Stage a drop-in overlay for the game folder from the repository root:
+
+```sh
+make dist-x86     # builds the x86 loader, stages dist/x86/
+make dist-x64     # builds the x64 loader, stages dist/x64/
+make dist         # both
+```
+
+`dist/x86/` mirrors what goes next to `Wow.exe`:
+
+```text
+dist/x86/
+├── version.dll      # loader proxy
+├── plugins.ini      # manifest — list installed plugins
+└── plugins/         # first-party plugin DLLs (+ their .ini files)
+```
+
+`dist/x64/` is the equivalent overlay for 64-bit clients:
+
+```text
+dist/x64/
+├── VCRUNTIME140_1.dll  # loader proxy for 64-bit clients
+├── plugins_64.ini      # x64 manifest — list installed 64-bit plugins
+└── plugins/
+    ├── global_wtf_64.dll   # global WTF plugin (64-bit only)
+    ├── mail_fix_64.dll     # mailbox throttle plugin (64-bit only)
+    └── mail_fix_64.ini     # example config for mail_fix
+```
+
+Copy the contents of `dist/x86/` over a WoW 3.3.5a install (or extract
+the release zip there) and edit `plugins.ini`; for a 64-bit client copy the
+contents of `dist/x64/` and edit `plugins_64.ini`. A shared 32-bit/64-bit
+folder keeps both proxies and both manifests side by side — Windows resolves
+only the proxy matching the process architecture. Architecture folders exist
+only in the repo, CI and release zips — the game folder itself is flat and
+single-architecture. Third-party sideloads (awesome_wotlk, wow_optimize, ...)
+are not staged; follow their instructions and uncomment the matching line in
+the manifest. See
+[`docs/architecture.md`](docs/architecture.md#deployment) for the full
+rules.
+
+See [`docs/loaders/x86.md`](docs/loaders/x86.md),
+[`docs/loaders/x64.md`](docs/loaders/x64.md),
+[`docs/plugins/global_wtf.md`](docs/plugins/global_wtf.md) and
+[`docs/plugins/mail_fix.md`](docs/plugins/mail_fix.md) for the complete
+implementation references (proxy layer, plugin manifest, initializer
+invocation, site verification and patch/detour, logging, constraints).
+
+## Documentation
+
+- [`docs/architecture.md`](docs/architecture.md) — repository layout and design rules
+- [`docs/loaders/x86.md`](docs/loaders/x86.md) — x86 loader implementation
+- [`docs/loaders/x64.md`](docs/loaders/x64.md) — x64 loader implementation
+- [`docs/plugins/global_wtf.md`](docs/plugins/global_wtf.md) — global_wtf plugin implementation
+- [`docs/plugins/mail_fix.md`](docs/plugins/mail_fix.md) — mail_fix plugin implementation
+- [`CHANGELOG.md`](CHANGELOG.md) — versions and changes (x86 loader 0.1.0, x64 loader 0.1.0, global_wtf plugin 0.1.0, mail_fix plugin 0.1.0)
+
+## Credits & license
+
+See [`CREDITS.md`](CREDITS.md). Released under the WTFPL+ (Do What The
+Fuck You Want To Public License Plus, Version 1) — see [`LICENSE`](LICENSE).

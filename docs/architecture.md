@@ -1,0 +1,206 @@
+# Repository architecture
+
+This repository hosts loaders and plugins for the World of Warcraft 3.3.5a
+client (build 12340).
+
+## Layout
+
+```text
+wow335a_extensions/
+├── docs/
+│   ├── architecture.md      # this file
+│   ├── loaders/x86.md       # x86 loader implementation reference
+│   ├── loaders/x64.md       # x64 loader implementation reference
+│   ├── plugins/global_wtf.md # global_wtf plugin implementation reference
+│   └── plugins/mail_fix.md  # mail_fix plugin implementation reference
+├── loaders/
+│   ├── x86/                 # 32-bit client loader (version.dll proxy + plugin manifest)
+│   └── x64/                 # 64-bit client loader (VCRUNTIME140_1.dll proxy + plugin manifest)
+├── plugins/
+│   ├── global_wtf/          # 64-bit-only plugin: shared WTF\Account\global SavedVariables
+│   └── mail_fix/            # 64-bit-only plugin: removes the mailbox refresh throttle
+├── Makefile                 # top-level build + dist/ staging
+├── .github/workflows/       # CI
+├── CHANGELOG.md             # component versions and changes
+├── CREDITS.md               # attribution
+├── LICENSE                  # WTFPL+
+└── README.md
+```
+
+## Conventions
+
+### Bitness matches the client
+
+The original 3.3.5a client (build 12340) is a 32-bit process, so its
+loader and plugins are x86 even on a 64-bit OS. Each architecture has its
+own directory under `loaders/` and its own build outputs (`bin/` inside
+that directory). Artifacts for different architectures are never mixed.
+
+The 64-bit loader lives under `loaders/x64/` and targets 64-bit client
+builds (Waystone, `WowClient64`) with its own source-level definitions
+(pointer size, calling convention, PE machine, export decoration and
+sideload proxy name — `VCRUNTIME140_1.dll` rather than `version.dll`). The
+two proxies can share one client folder because Windows skips a
+wrong-architecture DLL in the application directory.
+
+### Loaders
+
+Each loader directory is self-contained: its own `Makefile`, sources
+under `src/`, example manifests and a `README.md`. Building is:
+
+```sh
+cd loaders/<arch>
+make all
+```
+
+Outputs go to `loaders/<arch>/bin/`; binaries, manifest copies, the
+staged `dist/` tree and logs are git-ignored and produced by the build or
+CI. `make dist` at the repository root stages the deployment overlay (see
+[Deployment](#deployment)).
+
+A loader build produces only the proxy DLL and its manifest — for x86:
+
+- `bin/version.dll` — the proxy DLL, loaded by the game process at start;
+  forwards the system `version.dll` exports and loads plugins in manifest
+  order.
+- `bin/plugins.ini` — copy of the example plugin manifest.
+
+and for x64:
+
+- `bin/VCRUNTIME140_1.dll` — the proxy DLL, loaded by 64-bit clients at
+  start; forwards the real module's three exports and loads plugins in
+  manifest order, refusing non-x86-64 plugin PE headers.
+- `bin/plugins_64.ini` — copy of the example x64 plugin manifest.
+
+Source layout (both architectures):
+
+- `src/proxy/` — proxy entry point, export forwarding, plugin loading thread.
+- `src/common/` — loader version header, manifest parser and/or logger.
+
+### Plugins
+
+Plugins are loaded by a loader and must only depend on the loader's
+documented contract (manifest entry point, exported initializer name,
+game-side interfaces). Game-specific signatures and hooks belong in the
+plugin, behind its own verification gates, and are documented in
+`docs/plugins/<name>.md`.
+
+Plugin build outputs follow the same rule as loaders: one architecture
+per `bin/` directory. The convention for a plugin under
+`plugins/<name>/` is:
+
+```text
+plugins/<name>/
+├── Makefile        # builds bin/<arch>/ — e.g. bin/x64/<name>_64.dll
+├── README.md
+└── src/            # plugin sources, version header, vendored common helpers
+```
+
+A plugin may also emit `<name>.ini` (its own settings; the plugin locates
+it next to its DLL) into the same `bin/<arch>/` directory.
+
+Current plugins:
+
+- `plugins/global_wtf/` — **64-bit only** (`bin/x64/global_wtf_64.dll`).
+  Detours the client's account-name copy so every account shares
+  `WTF\Account\global` for addon `SavedVariables`; loaded by `loaders/x64`
+  via `plugins_64.ini`. Reference:
+  [`plugins/global_wtf.md`](plugins/global_wtf.md).
+- `plugins/mail_fix/` — **64-bit only** (`bin/x64/mail_fix_64.dll` plus
+  optional `mail_fix_64.ini`). Rewrites the mailbox refresh cooldown
+  immediate so `CheckInbox()` is no longer throttled to once per minute;
+  loaded by `loaders/x64` via `plugins_64.ini`. Reference:
+  [`plugins/mail_fix.md`](plugins/mail_fix.md).
+
+Plugin versions live in each plugin's `src/<name>_version.h`, are printed in
+the first line of the plugin's own log (`global_wtf_64.log` /
+`mail_fix_64.log`) and recorded in `CHANGELOG.md`.
+
+### Deployment
+
+Deployment is a two-step flow: build each component into its own `bin/`,
+then stage a **drop-in overlay** that mirrors the game folder.
+
+```sh
+make dist          # stages dist/<arch>/ for every supported arch
+make dist-x86      # stages dist/x86/ only
+make dist-x64      # stages dist/x64/ only
+```
+
+`dist/x86/` is the overlay for the 3.3.5a x86 client:
+
+```text
+dist/x86/
+├── version.dll      # loader proxy — must sit next to Wow.exe
+├── plugins.ini      # loader manifest — one entry per installed plugin
+└── plugins/         # first-party plugin DLLs (+ each plugin's own .ini)
+```
+
+`dist/x64/` is the overlay for the 64-bit clients:
+
+```text
+dist/x64/
+├── VCRUNTIME140_1.dll  # loader proxy — must sit next to the 64-bit client exe
+├── plugins_64.ini      # x64 loader manifest — one entry per installed 64-bit plugin
+└── plugins/            # first-party 64-bit plugin DLLs (+ each plugin's own .ini)
+```
+
+Deploying means copying the contents of `dist/x86/` over the game folder
+(overwriting `version.dll` / `plugins.ini`), or letting a release zip do
+the same. First-party plugins live under `plugins/` and are referenced in
+`plugins.ini` with relative paths such as
+`my_plugin = plugins\my_plugin.dll`; x64 first-party plugins go under
+`plugins/` as well and are referenced in `plugins_64.ini` with relative
+paths such as `global_wtf = plugins\global_wtf_64.dll` or
+`mail_fix = plugins\mail_fix_64.dll` (the x64 loader uses
+`SetCurrentDirectoryA`/`SetDllDirectoryA` to the game folder rather than
+`LOAD_WITH_ALTERED_SEARCH_PATH`). A folder shared by the 32-bit and 64-bit
+clients holds both proxies and both manifests; Windows maps only the proxy
+whose PE machine matches the running process.
+
+Rules that keep this simple:
+
+- **Architecture folders live in the repository, CI and release zips —
+  never inside the game folder.** The game resolves its proxy
+  (`version.dll` for 32-bit `Wow.exe`, `VCRUNTIME140_1.dll` for 64-bit
+  clients) from the executable's own directory; there is exactly one
+  architecture per process, so the overlay is flat at the top level. The
+  `dist/<arch>/` level exists so x86 and x64 artifacts are never mixed by
+  accident.
+- **Only the loader proxy sits in the game root.** Plugin DLLs go in
+  `plugins/` (or a path listed in `plugins.ini`). Third-party sideloads
+  such as awesome_wotlk or wow_optimize are not staged by `make dist`;
+  users copy them wherever those projects expect, and their entries in
+  `plugins.ini` point at them.
+- **`plugins.ini` / `plugins_64.ini` are per-install configuration.** The
+  staged copy is the example manifest; users uncomment or add one line per
+  plugin they installed. Auto-generated manifests are out of scope for now.
+- **`dist/`, `bin/` and logs are git-ignored.** They are build/staging
+  output, never committed.
+- Release zips, when cut, are named
+  `wow335a_extensions-<arch>-<loader-version>.zip` and contain the
+  `dist/<arch>/` tree at the archive root (so extracting into the game
+  folder deploys it).
+- **Versions are per component.** The x86 loader version lives in
+  `loaders/x86/src/common/loader_version.h`, the x64 loader version in
+  `loaders/x64/src/common/loader_version.h`, and each plugin's version in
+  its `src/<name>_version.h` (e.g.
+  `plugins/global_wtf/src/global_wtf_version.h`,
+  `plugins/mail_fix/src/mail_fix_version.h`); each is logged in the first
+  line of its own log (`dll_loader.log` / `dll_loader_64.log` /
+  `global_wtf_64.log` / `mail_fix_64.log`) and recorded in
+  `CHANGELOG.md`.
+
+### Documentation
+
+Every loader has an implementation reference under `docs/loaders/` and every
+plugin under `docs/plugins/` that describes the source map, behavior, file
+formats, build flags and known limitations. Per-component `README.md` files
+are quick starts and link to the reference.
+
+## Licensing and credits
+
+Repository code and documentation are released under the WTFPL+ (Do What
+The Fuck You Want To Public License Plus, Version 1 — see
+[`LICENSE`](../LICENSE)). Credits for third-party inspiration are in
+[`CREDITS.md`](../CREDITS.md).

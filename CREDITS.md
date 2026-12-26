@@ -1,0 +1,48 @@
+# Credits
+
+## Loader (x86)
+
+The `loaders/x86` loader is loosely inspired by
+[wow-optimize](https://github.com/suprepupre/wow-optimize) (MIT License,
+Copyright (c) 2026 Aleksander) — specifically its approach of proxying the
+system `version.dll`, forwarding its exports and loading a payload DLL from a
+worker thread started in `DllMain`.
+
+No code from that project is included here. The loader's manifest parser,
+initializer discovery, proxy layer and logger are an independent
+implementation; see [`docs/loaders/x86.md`](docs/loaders/x86.md).
+
+## Loader (x64)
+
+The `loaders/x64` loader (`VCRUNTIME140_1.dll` proxy and plugin loader)
+adapts the sideload (`plugins.ini`-style DLL loading) approach to the 64-bit
+Waystone and `WowClient64` clients. Only the proxy loader is included here.
+See [`docs/loaders/x64.md`](docs/loaders/x64.md).
+
+## Plugin (global_wtf)
+
+The `plugins/global_wtf` plugin (`global_wtf_64.dll`) is loosely based on
+the `globalsv` patch in
+[St0nys-AIO-WoW-EXE-Patcher](https://github.com/Raz0r1337/St0nys-AIO-WoW-EXE-Patcher)
+for the 32-bit client, which was originally created by FrostAtom. Only the
+64-bit plugin DLL is included here. See
+[`docs/plugins/global_wtf.md`](docs/plugins/global_wtf.md).
+
+## Plugin (mail_fix)
+
+The `plugins/mail_fix` plugin (`mail_fix_64.dll`) is loosely based on patch
+#39 of
+[St0nys-AIO-WoW-EXE-Patcher](https://github.com/Raz0r1337/St0nys-AIO-WoW-EXE-Patcher)
+for the 32-bit client, which removes the same mailbox throttle immediate.
+Only the 64-bit plugin DLL is included here. See
+[`docs/plugins/mail_fix.md`](docs/plugins/mail_fix.md).
+
+## License
+
+This repository's own code and documentation are released under the WTFPL+
+(Do What The Fuck You Want To Public License Plus, Version 1, with its
+"AS IS" disclaimer) — see [`LICENSE`](LICENSE). Source files carry the SPDX
+identifier `LicenseRef-WTFPL-plus` because WTFPL+ is not on the SPDX license
+list. WTFPL+ (Version 1, August 2025) was created by Norbert Heimsath —
+<https://github.com/NorHei/WTFPL_Plus>. Third-party works named above remain under their
+own licenses.

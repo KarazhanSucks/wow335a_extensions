@@ -410,8 +410,11 @@ line of its own log (`dll_loader.log` / `dll_loader_64.log` /
 - Top-level `make dist-x64` stages a drop-in `dist/x64/` overlay; CI builds
   the loader and uploads `dist/x64/VCRUNTIME140_1.dll` and
   `dist/x64/plugins_64.ini` as the `wow-dll-loader-mingw-x64` artifact.
-- `plugins_64.ini` example uses the `_64` folder-sharing convention with the
-  x86 `version.dll` loader so both proxies can share one client folder.
+- `plugins_64.ini` uses the `_64` folder-sharing convention with the x86
+  `version.dll` loader so both proxies can share one client folder, and ships
+  listing the first-party 64-bit plugins (`global_wtf`, `mail_fix`,
+  `billy_fixes`, `deep_trace`, `crash_log`, `wow_sqlite`, `awesome_wotlk`)
+  under `plugins\`.
 
 ## x86 loader
 
@@ -425,7 +428,9 @@ line of its own log (`dll_loader.log` / `dll_loader_64.log` /
   lock, strictly in manifest order.
 - `plugins.ini` (manifest format 1): INI-only, `key = value` entries in the
   `[plugins]` section; supports `#`, `;` and `//` comments, inline comments,
-  quoted values, relative/absolute paths and `dll:EntryPoint`.
+  quoted values, relative/absolute paths and `dll:EntryPoint`. The shipped
+  manifest lists the first-party 32-bit plugins (`deep_trace`, `crash_log`,
+  `wow_sqlite`) under `plugins\`.
 - Auto-detects exported initializers (`ModuleInitialize`, `InitMod`,
   `Initialize`, `Init`, `InitPlugin`, `InitializePlugin`, `InitModule`,
   `OnModuleLoad`, `Start`, `Entry`, `Main`) or calls an explicit entry

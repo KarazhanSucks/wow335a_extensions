@@ -42,21 +42,28 @@ The build produces two files in `bin/`:
     `dll:EntryPoint` from the manifest, passing the plugin's module handle.
   - Logs loaded plugins, initializer results, forwarding target and Win32
     error codes to `dll_loader_64.log` next to the client.
-- **`plugins_64.ini`** — copy of the example manifest; edit it and list the
-  64-bit plugin DLLs in load order.
+- **`plugins_64.ini`** — the manifest shipped with the build; it already
+  lists the first-party 64-bit plugins under `plugins\` (`global_wtf`,
+  `mail_fix`, `billy_fixes`, `deep_trace`, `crash_log`, `wow_sqlite`,
+  `awesome_wotlk`). Edit it to enable or disable plugins and to add your own
+  in load order.
 
 ## Install
 
 1. Copy `bin/VCRUNTIME140_1.dll` and `bin/plugins_64.ini` next to the 64-bit
    client executable (`Waystone.exe` or `WowClient64.exe`).
-2. Edit `plugins_64.ini` and list the 64-bit plugin DLLs in load order:
+2. Check `plugins_64.ini`; it ships with the first-party plugins staged by
+   `make dist-x64` already listed, in load order:
 
 ```ini
 [plugins]
-my_plugin    = my_plugin_64.dll
-explicit     = example_64.dll:ModuleInitialize
-dllmain_only = dxvk_d3d9.dll:none
-subfolder    = plugins\my_plugin_64.dll
+global_wtf   = plugins\global_wtf_64.dll
+mail_fix     = plugins\mail_fix_64.dll
+billy_fixes  = plugins\billy_fixes_64.dll
+deep_trace   = plugins\deep_trace_64.dll
+crash_log    = plugins\crash_log_64.dll
+wow_sqlite   = plugins\wow_sqlite_64.dll
+awesome_wotlk = plugins\awesome_wotlk_64.dll
 ```
 
 Relative paths are resolved against the client executable's folder (not the

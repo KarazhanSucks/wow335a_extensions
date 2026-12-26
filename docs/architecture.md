@@ -255,8 +255,10 @@ Rules that keep this simple:
   staged by `make dist`; users copy them wherever those projects expect, and
   their entries in `plugins.ini` point at them.
 - **`plugins.ini` / `plugins_64.ini` are per-install configuration.** The
-  staged copy is the example manifest; users uncomment or add one line per
-  plugin they installed. Auto-generated manifests are out of scope for now.
+  staged copy lists every first-party plugin built for that architecture under
+  `plugins\`, so a default install deploys the matching DLLs and helper files
+  together; users edit the list to remove plugins they do not want or to add
+  their own. Auto-generated manifests are out of scope for now.
 - **`dist/`, `bin/` and logs are git-ignored.** They are build/staging
   output, never committed.
 - Release zips, when cut, are named

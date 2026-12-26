@@ -92,18 +92,19 @@ make all        # bin/x64/awesome_wotlk_64.dll + libSkiaSharp.dll + addons/
   not covered by this repository's WTFPL+; see
   [`examples/README.md`](examples/README.md).
 
-The top-level `make all` builds both loaders and all plugins. List installed
-plugins in the loader manifest (e.g.
-`global_wtf = plugins\global_wtf_64.dll`,
+The top-level `make all` builds both loaders and all plugins. The shipped
+manifests already list the first-party plugins for their architecture:
+`plugins_64.ini` has `global_wtf = plugins\global_wtf_64.dll`,
 `mail_fix = plugins\mail_fix_64.dll`,
-`billy_fixes = plugins\billy_fixes_64.dll` and
-`deep_trace = plugins\deep_trace_64.dll` and
-`crash_log = plugins\crash_log_64.dll` and
+`billy_fixes = plugins\billy_fixes_64.dll`,
+`deep_trace = plugins\deep_trace_64.dll`,
+`crash_log = plugins\crash_log_64.dll`,
 `wow_sqlite = plugins\wow_sqlite_64.dll` and
-`awesome_wotlk = plugins\awesome_wotlk_64.dll` in `plugins_64.ini`; the
-32-bit tracer, crash logger and SQLite bridge are listed as
-`deep_trace = plugins\deep_trace.dll`, `crash_log = plugins\crash_log.dll`
-and `wow_sqlite = plugins\wow_sqlite.dll` in `plugins.ini`).
+`awesome_wotlk = plugins\awesome_wotlk_64.dll`; `plugins.ini` has
+`deep_trace = plugins\deep_trace.dll`,
+`crash_log = plugins\crash_log.dll` and
+`wow_sqlite = plugins\wow_sqlite.dll`. Edit the manifest to enable or
+disable plugins.
 
 ## Deploy
 

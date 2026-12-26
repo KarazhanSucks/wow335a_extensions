@@ -27,20 +27,22 @@ The build produces two files in `bin/`:
     `dll:EntryPoint` from the manifest.
   - Logs loaded base addresses, initializer results and Win32 error codes to
     `dll_loader.log` next to the client.
-- **`plugins.ini`** — copy of the example manifest; edit it and list the
-  plugin DLLs in load order.
+- **`plugins.ini`** — the manifest shipped with the build; it already lists
+  the first-party 32-bit plugins under `plugins\` (`deep_trace`,
+  `crash_log`, `wow_sqlite`). Edit it to enable or disable plugins and to add
+  your own in load order.
 
 ## Install
 
 1. Copy `bin/version.dll` and `bin/plugins.ini` next to `Wow.exe`.
-2. Edit `plugins.ini` and list the plugin DLLs in load order:
+2. Check `plugins.ini`; it ships with the first-party plugins staged by
+   `make dist-x86` already listed, in load order:
 
 ```ini
 [plugins]
-my_plugin    = my_plugin.dll
-explicit     = example.dll:ModuleInitialize
-dllmain_only = dxvk_d3d9.dll:none
-subfolder    = plugins\my_plugin.dll
+deep_trace   = plugins\deep_trace.dll
+crash_log    = plugins\crash_log.dll
+wow_sqlite   = plugins\wow_sqlite.dll
 ```
 
 Relative paths are resolved against the game folder; absolute paths and
@@ -50,8 +52,8 @@ in the manifest.
 
 ## Sideloading existing plugins
 
-The examples in `plugins.ini` are commented out; uncomment the one you
-installed and copy its DLL next to `Wow.exe`. Both projects below
+The third-party examples in `plugins.ini` are commented out; uncomment the
+one you installed and copy its DLL next to `Wow.exe`. Both projects below
 initialize from `DllMain` and export no initializer, hence `:none`:
 
 ```ini

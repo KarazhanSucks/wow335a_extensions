@@ -16,7 +16,8 @@ wow335a_extensions/
 │   ├── plugins/billy_fixes.md # billy_fixes plugin implementation reference
 │   ├── plugins/deep_trace.md # deep_trace plugin implementation reference (x86 + x64)
 │   ├── plugins/crash_log.md  # crash_log plugin implementation reference (x86 + x64)
-│   └── plugins/wow_sqlite.md # wow_sqlite plugin implementation reference (x86 + x64)
+│   ├── plugins/wow_sqlite.md # wow_sqlite plugin implementation reference (x86 + x64)
+│   └── plugins/awesome_wotlk.md # awesome_wotlk plugin implementation reference (x64, under development)
 ├── loaders/
 │   ├── x86/                 # 32-bit client loader (version.dll proxy + plugin manifest)
 │   └── x64/                 # 64-bit client loader (VCRUNTIME140_1.dll proxy + plugin manifest)
@@ -26,7 +27,8 @@ wow335a_extensions/
 │   ├── billy_fixes/         # 64-bit-only plugin: Billy Hoyle's default patch set
 │   ├── deep_trace/          # dual-arch plugin: passive execution tracer (x86 + x64)
 │   ├── crash_log/           # dual-arch plugin: passive crash logger + file-access tracer (x86 + x64)
-│   └── wow_sqlite/          # dual-arch plugin: SQLite bridge for addons + LibSQLite-1.0 (x86 + x64)
+│   ├── wow_sqlite/          # dual-arch plugin: SQLite bridge for addons + LibSQLite-1.0 (x86 + x64)
+│   └── awesome_wotlk/       # 64-bit-only plugin: AwesomeWotLK port (under development, upstream v38)
 ├── examples/
 │   └── TradeSkillMaster_335_sqlite/ # example addon using the wow_sqlite plugin (own licenses)
 ├── Makefile                 # top-level build + dist/ staging
@@ -164,13 +166,24 @@ Current plugins:
   signature and structure; an unknown client build is refused, leaving the
   library on its SavedVariables fallback. Reference:
   [`plugins/wow_sqlite.md`](plugins/wow_sqlite.md).
+- `plugins/awesome_wotlk/` — **64-bit only** (`bin/x64/awesome_wotlk_64.dll`
+  + `libSkiaSharp.dll` + `addons/AwesomeCVar`, `addons/Flash`), **under
+  development** (`0.38.0-dev`, based on upstream AwesomeWotLK v38). Lua API,
+  nameplate, camera/capture, voice/TTS and MSDF font extensions ported to the
+  64-bit clients: a Lua bridge over the client's `Register` path, an x64
+  detour/trampoline hook layer, signature- and structure-verified client
+  bindings, the `C_NamePlate`/nameplate subsystem, the MSDF pipeline with
+  vendored FreeType 2.14.3 and `libSkiaSharp.dll`, and the upstream GPLv3
+  addons. Loaded by `loaders/x64` via `plugins_64.ini` (`libSkiaSharp.dll`
+  sits beside the client executable). Reference:
+  [`plugins/awesome_wotlk.md`](plugins/awesome_wotlk.md).
 
 Plugin versions live in each plugin's `src/<name>_version.h`, are printed in
 the first line of the plugin's own log (`global_wtf_64.log` /
 `mail_fix_64.log` / `billy_fixes_64.log` / `deep_trace.log` /
 `deep_trace_64.log` / `crash_logs\session_*.log` /
-`crash_logs_64\session_*.log` / `wow_sqlite.log` / `wow_sqlite_64.log`) and
-recorded in `CHANGELOG.md`.
+`crash_logs_64\session_*.log` / `wow_sqlite.log` / `wow_sqlite_64.log` /
+`awesome_wotlk_64.log`) and recorded in `CHANGELOG.md`.
 
 ### Deployment
 
@@ -198,6 +211,8 @@ dist/x86/
 dist/x64/
 ├── VCRUNTIME140_1.dll  # loader proxy — must sit next to the 64-bit client exe
 ├── plugins_64.ini      # x64 loader manifest — one entry per installed 64-bit plugin
+├── libSkiaSharp.dll    # awesome_wotlk MSDF runtime dependency — beside the client exe
+├── Interface/AddOns/   # addons shipped with awesome_wotlk (AwesomeCVar, Flash)
 └── plugins/            # first-party 64-bit plugin DLLs (+ each plugin's own .ini)
 ```
 
@@ -215,7 +230,8 @@ paths such as `global_wtf = plugins\global_wtf_64.dll`,
 `billy_fixes = plugins\billy_fixes_64.dll`,
 `deep_trace = plugins\deep_trace_64.dll` or
 `crash_log = plugins\crash_log_64.dll` or
-`wow_sqlite = plugins\wow_sqlite_64.dll` (the x64 loader uses
+`wow_sqlite = plugins\wow_sqlite_64.dll` or
+`awesome_wotlk = plugins\awesome_wotlk_64.dll` (the x64 loader uses
 `SetCurrentDirectoryA`/`SetDllDirectoryA` to the game folder rather than
 `LOAD_WITH_ALTERED_SEARCH_PATH`). A folder shared by the 32-bit and 64-bit
 clients holds both proxies and both manifests; Windows maps only the proxy
@@ -231,10 +247,13 @@ Rules that keep this simple:
   `dist/<arch>/` level exists so x86 and x64 artifacts are never mixed by
   accident.
 - **Only the loader proxy sits in the game root.** Plugin DLLs go in
-  `plugins/` (or a path listed in `plugins.ini`). Third-party sideloads
-  such as awesome_wotlk or wow_optimize are not staged by `make dist`;
-  users copy them wherever those projects expect, and their entries in
-  `plugins.ini` point at them.
+  `plugins/` (or a path listed in `plugins.ini`). The one exception is
+  `awesome_wotlk`'s import-time dependency `libSkiaSharp.dll`, which the
+  loader resolves from the game folder root (its DLL search path is the game
+  folder, not `plugins/`), and the addons staged under
+  `Interface/AddOns/`. Third-party sideloads such as wow_optimize are not
+  staged by `make dist`; users copy them wherever those projects expect, and
+  their entries in `plugins.ini` point at them.
 - **`plugins.ini` / `plugins_64.ini` are per-install configuration.** The
   staged copy is the example manifest; users uncomment or add one line per
   plugin they installed. Auto-generated manifests are out of scope for now.
@@ -254,7 +273,10 @@ Rules that keep this simple:
   `plugins/deep_trace/src/deep_trace_version.h` and
   `plugins/crash_log/src/crash_log_version.h` and
   `plugins/wow_sqlite/src/wow_sqlite_version.h`, shared by both architectures
-  of their plugin); each is logged in the first line of its own log
+  of their plugin, and `plugins/awesome_wotlk/src/awesome_wotlk_version.h`,
+  whose minor number tracks the upstream AwesomeWotLK mod version and whose
+  `-dev` suffix marks it as still under development); each is logged in the
+  first line of its own log
   (`dll_loader.log` / `dll_loader_64.log` / `global_wtf_64.log` /
   `mail_fix_64.log` / `billy_fixes_64.log` / `deep_trace.log` /
   `deep_trace_64.log` / `crash_logs\session_*.log` /

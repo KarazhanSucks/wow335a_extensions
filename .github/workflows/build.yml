@@ -292,3 +292,29 @@ jobs:
             plugins/wow_sqlite/bin/x64/wow_sqlite_64.dll
             plugins/wow_sqlite/bin/x64/wow_sqlite_64.ini
             plugins/wow_sqlite/bin/x64/LibSQLite-1.0.lua
+
+  build-mingw-x64-awesome-wotlk:
+    name: Linux MinGW (x86_64-w64-mingw32) — awesome_wotlk plugin
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install MinGW-w64
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++-mingw-w64-x86-64 make
+
+      - name: Build with Make
+        working-directory: plugins/awesome_wotlk
+        run: |
+          make all
+
+      - name: Upload Binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: wow-plugin-awesome-wotlk-x64
+          path: |
+            plugins/awesome_wotlk/bin/x64/awesome_wotlk_64.dll
+            plugins/awesome_wotlk/bin/x64/libSkiaSharp.dll
+            plugins/awesome_wotlk/bin/x64/addons/**

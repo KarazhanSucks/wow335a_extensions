@@ -17,6 +17,8 @@
 #   dist/x64/
 #   ├── VCRUNTIME140_1.dll  # proxy loaded by 64-bit clients from their own folder
 #   ├── plugins_64.ini      # x64 loader manifest (list 64-bit plugins)
+#   ├── libSkiaSharp.dll    # runtime font-geometry dependency of awesome_wotlk
+#   ├── Interface/AddOns/   # addons shipped with awesome_wotlk (AwesomeCVar, Flash)
 #   └── plugins/            # first-party x64 plugin DLLs + their own .ini files
 #
 # One architecture per game folder: Wow.exe is a 32-bit process, so the x86
@@ -37,11 +39,12 @@ all:
 	$(MAKE) -C plugins/deep_trace all
 	$(MAKE) -C plugins/crash_log all
 	$(MAKE) -C plugins/wow_sqlite all
+	$(MAKE) -C plugins/awesome_wotlk all
 
 dist: $(addprefix dist-,$(ARCHS))
 
 # Stage the x86 loader and every x86 first-party plugin into dist/x86/.
-# Third-party sideloads (awesome_wotlk, wow_optimize, ...) are deliberately
+# Third-party sideloads (wow_optimize, ...) are deliberately
 # not staged here: they are fetched by the user and go where their own
 # instructions say (usually the game root).
 dist-x86:
@@ -81,6 +84,11 @@ dist-x64:
 	@for d in plugins/*/bin/x64; do \
 		if [ -d "$$d" ]; then cp -R "$$d"/. dist/x64/plugins/; fi; \
 	done
+	@if [ -d plugins/awesome_wotlk/bin/x64 ]; then \
+		mv dist/x64/plugins/libSkiaSharp.dll dist/x64/; \
+		mkdir -p dist/x64/Interface; \
+		mv dist/x64/plugins/addons dist/x64/Interface/AddOns; \
+	fi
 
 clean:
 	$(MAKE) -C loaders/x86 clean
@@ -91,4 +99,5 @@ clean:
 	$(MAKE) -C plugins/deep_trace clean
 	$(MAKE) -C plugins/crash_log clean
 	$(MAKE) -C plugins/wow_sqlite clean
+	$(MAKE) -C plugins/awesome_wotlk clean
 	rm -rf dist

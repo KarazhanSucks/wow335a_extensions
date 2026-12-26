@@ -8,7 +8,51 @@ component is versioned independently: the x86 loader's version lives in
 line of its own log (`dll_loader.log` / `dll_loader_64.log` /
 `global_wtf_64.log` / `mail_fix_64.log` / `billy_fixes_64.log` /
 `deep_trace.log` / `deep_trace_64.log` / `crash_logs\session_*.log` /
-`crash_logs_64\session_*.log` / `wow_sqlite.log` / `wow_sqlite_64.log`).
+`crash_logs_64\session_*.log` / `wow_sqlite.log` / `wow_sqlite_64.log` /
+`awesome_wotlk_64.log`).
+
+## awesome_wotlk (64-bit plugin)
+
+### 0.38.0-dev (under development) — 2026-12-26
+
+- Added the 64-bit-only `awesome_wotlk` plugin (`awesome_wotlk_64.dll`),
+  the port of AwesomeWotLK ([noname08662/awesome_wotlk](https://github.com/noname08662/awesome_wotlk)),
+  based on upstream mod version **38** (tag `v38`). The plugin is still under
+  development: the version header (`src/awesome_wotlk_version.h`) carries
+  `0.38.0-dev` and `AWESOME_WOTLK_UPSTREAM_MOD_VERSION 38`, the Lua handshake
+  global `AwesomeWotlk` is set to 38, and the first line of
+  `awesome_wotlk_64.log` is the version banner with the under-development
+  marker.
+- Lua bridge over the client's own `Register` path with an x64 preamble
+  detour installed before signature scans, per-state surface claims across
+  world entry and `/reload`, `AwesomeWotlk = 38` version handshake, client
+  C-function-pointer validator widening, and the translated feature groups:
+  window, unit, inventory, item, voice/TTS tables, `C_NamePlate` and the
+  `NAME_PLATE_*` events, `CaptureFrame` / `/fcapture`, and the interaction
+  highlight CVars/detour.
+- New x64 hook layer (`src/hook64/`), signature- and structure-verified
+  client bindings (`src/client/`), extensions layer (`src/extensions/`),
+  nameplate registry/motion/alpha/visibility/focus (`src/features/`), and the
+  MSDF font pipeline (msdfgen core, vendored FreeType 2.14.3 built statically,
+  `libSkiaSharp.dll`, glyph atlas and MSDF shader plan) with startup probes.
+- Vendored `deps/freetype-2.14.3` (FreeType License or GPLv2),
+  `deps/skiasharp/libSkiaSharp.dll` (SkiaSharp MIT / Skia BSD-3),
+  msdfgen and stb headers with their license texts under `licenses/`, and the
+  upstream v38 addons `AwesomeCVar` and `Flash` under GPLv3 (`addons/LICENSE`).
+- Build: `plugins/awesome_wotlk/Makefile` produces
+  `bin/x64/awesome_wotlk_64.dll`, `bin/x64/libSkiaSharp.dll` and
+  `bin/x64/addons/`; root `make all`/`make clean` include the plugin and
+  `make dist-x64` stages `libSkiaSharp.dll` at the game root and the addons
+  under `Interface/AddOns/`. CI job `build-mingw-x64-awesome-wotlk` uploads
+  the `wow-plugin-awesome-wotlk-x64` artifact.
+- Documentation: `plugins/awesome_wotlk/README.md`,
+  `docs/plugins/awesome_wotlk.md`, root `README.md`, `docs/README.md`,
+  `docs/architecture.md`, `CREDITS.md` and this entry.
+- Verification: clean MinGW-w64 x86_64 build (PE32+ x86-64, exports
+  `ModuleInitialize`, imports only system DLLs plus `libSkiaSharp.dll`);
+  Wine off-game smoke load shows the version banner and the MSDF
+  geometry/renderer/atlas/shader probes passing, with the bridge refusing
+  gracefully on a non-client host.
 
 ## TradeSkillMaster_335_sqlite (example addon)
 

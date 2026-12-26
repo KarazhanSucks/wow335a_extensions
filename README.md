@@ -16,6 +16,7 @@ docs/
   plugins/deep_trace.md  # full implementation documentation for the deep_trace plugin
   plugins/crash_log.md   # full implementation documentation for the crash_log plugin
   plugins/wow_sqlite.md  # full implementation documentation for the wow_sqlite plugin
+  plugins/awesome_wotlk.md # full implementation documentation for the awesome_wotlk plugin
 loaders/
   x86/                   # 32-bit client: version.dll proxy loader + plugin manifest
   x64/                   # 64-bit client: VCRUNTIME140_1.dll proxy loader + plugin manifest
@@ -26,6 +27,7 @@ plugins/
   deep_trace/            # dual-arch plugin: passive execution tracer (32-bit + 64-bit)
   crash_log/             # dual-arch plugin: passive crash logger + file-access tracer (32-bit + 64-bit)
   wow_sqlite/            # dual-arch plugin: SQLite bridge for addons + LibSQLite-1.0 (32-bit + 64-bit)
+  awesome_wotlk/         # x64-only plugin: AwesomeWotLK 64-bit port (under development)
 examples/
   TradeSkillMaster_335_sqlite/  # example addon: TSM 2.8.3 for 3.3.5a storing its data in SQLite
 ```
@@ -58,6 +60,7 @@ or via CI (`.github/workflows/build.yml`, Linux MinGW and uploads artifacts).
 | [`plugins/deep_trace`](plugins/deep_trace/README.md) | 3.3.5a x86 (stock) and x64 (Waystone, WowClient64) — **both architectures** | `deep_trace.dll` + `deep_trace.ini` (x86); `deep_trace_64.dll` + `deep_trace_64.ini` (x64) | MinGW-w64 i686 + x86_64 + `make` |
 | [`plugins/crash_log`](plugins/crash_log/README.md) | 3.3.5a x86 (stock) and x64 (Waystone, WowClient64) — **both architectures** | `crash_log.dll` + `crash_log.ini` (x86); `crash_log_64.dll` + `crash_log_64.ini` (x64) | MinGW-w64 i686 + x86_64 + `make` |
 | [`plugins/wow_sqlite`](plugins/wow_sqlite/README.md) | 3.3.5a x86 (stock) and x64 (Waystone, WowClient64) — **both architectures** | `wow_sqlite.dll` + `wow_sqlite.ini` (x86); `wow_sqlite_64.dll` + `wow_sqlite_64.ini` (x64); `LibSQLite-1.0.lua` | MinGW-w64 i686 + x86_64 + `make` |
+| [`plugins/awesome_wotlk`](plugins/awesome_wotlk/README.md) | 3.3.5a x64 (Waystone, WowClient64) — **64-bit only**, under development (`0.38.0-dev`, based on AwesomeWotLK v38) | `awesome_wotlk_64.dll`, `libSkiaSharp.dll`, `addons/AwesomeCVar`, `addons/Flash` | MinGW-w64 x86_64 + `make` |
 
 Build a plugin locally:
 
@@ -74,6 +77,8 @@ cd ../crash_log
 make all        # bin/x86/crash_log.dll + .ini, bin/x64/crash_log_64.dll + .ini
 cd ../wow_sqlite
 make all        # bin/x86/wow_sqlite.dll + .ini, bin/x64/wow_sqlite_64.dll + .ini (+ LibSQLite-1.0.lua)
+cd ../awesome_wotlk
+make all        # bin/x64/awesome_wotlk_64.dll + libSkiaSharp.dll + addons/
 ```
 
 ### Examples
@@ -93,8 +98,9 @@ plugins in the loader manifest (e.g.
 `billy_fixes = plugins\billy_fixes_64.dll` and
 `deep_trace = plugins\deep_trace_64.dll` and
 `crash_log = plugins\crash_log_64.dll` and
-`wow_sqlite = plugins\wow_sqlite_64.dll` in `plugins_64.ini`; the 32-bit
-tracer, crash logger and SQLite bridge are listed as
+`wow_sqlite = plugins\wow_sqlite_64.dll` and
+`awesome_wotlk = plugins\awesome_wotlk_64.dll` in `plugins_64.ini`; the
+32-bit tracer, crash logger and SQLite bridge are listed as
 `deep_trace = plugins\deep_trace.dll`, `crash_log = plugins\crash_log.dll`
 and `wow_sqlite = plugins\wow_sqlite.dll` in `plugins.ini`).
 
@@ -130,6 +136,10 @@ dist/x86/
 dist/x64/
 ├── VCRUNTIME140_1.dll  # loader proxy for 64-bit clients
 ├── plugins_64.ini      # x64 manifest — list installed 64-bit plugins
+├── libSkiaSharp.dll    # awesome_wotlk MSDF dependency (must sit beside the client exe)
+├── Interface/AddOns/
+│   ├── AwesomeCVar/    # AwesomeWotLK settings addon (upstream v38, GPLv3)
+│   └── Flash/          # AwesomeWotLK Flash addon (upstream v38, GPLv3)
 └── plugins/
     ├── global_wtf_64.dll   # global WTF plugin (64-bit only)
     ├── mail_fix_64.dll     # mailbox throttle plugin (64-bit only)
@@ -142,7 +152,8 @@ dist/x64/
     ├── crash_log_64.ini    # example config for crash_log
     ├── wow_sqlite_64.dll   # SQLite bridge for addons (64-bit)
     ├── wow_sqlite_64.ini   # example config for wow_sqlite
-    └── LibSQLite-1.0.lua   # Lua 5.1 addon library (copy into the addon)
+    ├── LibSQLite-1.0.lua   # Lua 5.1 addon library (copy into the addon)
+    └── awesome_wotlk_64.dll # AwesomeWotLK 64-bit port (under development)
 ```
 
 Copy the contents of `dist/x86/` over a WoW 3.3.5a install (or extract
@@ -151,7 +162,7 @@ contents of `dist/x64/` and edit `plugins_64.ini`. A shared 32-bit/64-bit
 folder keeps both proxies and both manifests side by side — Windows resolves
 only the proxy matching the process architecture. Architecture folders exist
 only in the repo, CI and release zips — the game folder itself is flat and
-single-architecture. Third-party sideloads (awesome_wotlk, wow_optimize, ...)
+single-architecture. Third-party sideloads (wow_optimize, ...)
 are not staged; follow their instructions and uncomment the matching line in
 the manifest. See
 [`docs/architecture.md`](docs/architecture.md#deployment) for the full
@@ -164,7 +175,8 @@ See [`docs/loaders/x86.md`](docs/loaders/x86.md),
 [`docs/plugins/billy_fixes.md`](docs/plugins/billy_fixes.md) and
 [`docs/plugins/deep_trace.md`](docs/plugins/deep_trace.md) and
 [`docs/plugins/crash_log.md`](docs/plugins/crash_log.md) and
-[`docs/plugins/wow_sqlite.md`](docs/plugins/wow_sqlite.md) for the complete
+[`docs/plugins/wow_sqlite.md`](docs/plugins/wow_sqlite.md) and
+[`docs/plugins/awesome_wotlk.md`](docs/plugins/awesome_wotlk.md) for the complete
 implementation references (proxy layer, plugin manifest, initializer
 invocation, site verification and patch/detour, logging, constraints).
 
@@ -179,8 +191,9 @@ invocation, site verification and patch/detour, logging, constraints).
 - [`docs/plugins/deep_trace.md`](docs/plugins/deep_trace.md) — deep_trace plugin implementation (32-bit + 64-bit)
 - [`docs/plugins/crash_log.md`](docs/plugins/crash_log.md) — crash_log plugin implementation (32-bit + 64-bit)
 - [`docs/plugins/wow_sqlite.md`](docs/plugins/wow_sqlite.md) — wow_sqlite plugin implementation (32-bit + 64-bit)
+- [`docs/plugins/awesome_wotlk.md`](docs/plugins/awesome_wotlk.md) — awesome_wotlk plugin implementation (64-bit, under development)
 - [`examples/README.md`](examples/README.md) — example addons built on the plugins
-- [`CHANGELOG.md`](CHANGELOG.md) — versions and changes (x86 loader 0.1.0, x64 loader 0.1.0, global_wtf plugin 0.1.0, mail_fix plugin 0.1.0, billy_fixes plugin 0.1.0, deep_trace plugin 0.1.0, crash_log plugin 0.1.0, wow_sqlite plugin 0.1.0)
+- [`CHANGELOG.md`](CHANGELOG.md) — versions and changes (x86 loader 0.1.0, x64 loader 0.1.0, global_wtf plugin 0.1.0, mail_fix plugin 0.1.0, billy_fixes plugin 0.1.0, deep_trace plugin 0.1.0, crash_log plugin 0.1.0, wow_sqlite plugin 0.1.0, awesome_wotlk plugin 0.38.0-dev)
 
 ## Credits & license
 

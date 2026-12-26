@@ -92,6 +92,23 @@ licenses and each TSM addon folder keeps its original `LICENSE.txt`. This
 example addon is **not** released under the repository's WTFPL+; see
 [`examples/README.md`](examples/README.md).
 
+## Plugin (awesome_wotlk)
+
+The `plugins/awesome_wotlk` plugin (`awesome_wotlk_64.dll`) is the 64-bit port
+of [AwesomeWotLK](https://github.com/noname08662/awesome_wotlk) (GPLv3), the
+quality-of-life and Lua API extension pack for 3.3.5a; it is based on upstream
+mod version 38 (tag `v38`). It is 64-bit only and still under development
+(version `0.38.0-dev`), with its Lua bridge, feature groups, signature-checked
+client bindings and MSDF font pipeline translated for the 64-bit clients
+(`Waystone`, `WowClient64`). The bundled `addons/AwesomeCVar` and
+`addons/Flash` are copied from upstream v38 and remain under GPLv3
+(`plugins/awesome_wotlk/addons/LICENSE`). Vendored components keep their own
+licenses: msdfgen (MIT, Viktor Chlumsky), FreeType 2.14.3 (FreeType License
+or GPLv2), SkiaSharp (MIT) and Skia (BSD-3), and stb (MIT or public domain);
+see `plugins/awesome_wotlk/licenses/` and the READMEs under
+`plugins/awesome_wotlk/deps/`. See
+[`docs/plugins/awesome_wotlk.md`](docs/plugins/awesome_wotlk.md).
+
 ## License
 
 This repository's own code and documentation are released under the WTFPL+

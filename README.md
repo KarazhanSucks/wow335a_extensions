@@ -29,7 +29,7 @@ plugins/
   wow_sqlite/            # dual-arch plugin: SQLite bridge for addons + LibSQLite-1.0 (32-bit + 64-bit)
   awesome_wotlk/         # x64-only plugin: AwesomeWotLK 64-bit port (under development)
 examples/
-  TradeSkillMaster_335_sqlite/  # example addon: TSM 2.8.3 for 3.3.5a storing its data in SQLite
+  README.md              # links to example addons built on these plugins
 ```
 
 ## Loaders
@@ -83,13 +83,14 @@ make all        # bin/x64/awesome_wotlk_64.dll + libSkiaSharp.dll + addons/
 
 ### Examples
 
-- [`examples/TradeSkillMaster_335_sqlite`](examples/TradeSkillMaster_335_sqlite/README.md)
-  — complete example implementation of the `wow_sqlite` plugin: the
-  TradeSkillMaster 2.8.3 "Revived" suite for 3.3.5a with AuctionDB scan
-  history in per-realm SQLite and every other TSM module table mirrored into
-  `tsm_modules.db`. Works with the x86 and x64 builds (`plugins/wow_sqlite`).
-  The addon retains its own original licenses and is not covered by this
-  repository's WTFPL+; see [`examples/README.md`](examples/README.md).
+- [TradeSkillMaster_335_sqlite](https://github.com/KarazhanSucks/TradeSkillMaster_335_sqlite)
+  — complete example implementation of the `wow_sqlite` plugin maintained in
+  its own repository: the TradeSkillMaster 2.8.3 "Revived" suite for 3.3.5a
+  with AuctionDB scan history in per-realm SQLite and every other TSM module
+  table mirrored into `tsm_modules.db`. Works with the x86 and x64 builds
+  (`plugins/wow_sqlite`). The addon retains its own original licenses and is
+  not covered by this repository's WTFPL+; see
+  [`examples/README.md`](examples/README.md).
 
 The top-level `make all` builds both loaders and all plugins. List installed
 plugins in the loader manifest (e.g.
@@ -192,7 +193,7 @@ invocation, site verification and patch/detour, logging, constraints).
 - [`docs/plugins/crash_log.md`](docs/plugins/crash_log.md) — crash_log plugin implementation (32-bit + 64-bit)
 - [`docs/plugins/wow_sqlite.md`](docs/plugins/wow_sqlite.md) — wow_sqlite plugin implementation (32-bit + 64-bit)
 - [`docs/plugins/awesome_wotlk.md`](docs/plugins/awesome_wotlk.md) — awesome_wotlk plugin implementation (64-bit, under development)
-- [`examples/README.md`](examples/README.md) — example addons built on the plugins
+- [`examples/README.md`](examples/README.md) — links to example addons built on the plugins
 - [`CHANGELOG.md`](CHANGELOG.md) — versions and changes (x86 loader 0.1.0, x64 loader 0.1.0, global_wtf plugin 0.1.0, mail_fix plugin 0.1.0, billy_fixes plugin 0.1.0, deep_trace plugin 0.1.0, crash_log plugin 0.1.0, wow_sqlite plugin 0.1.0, awesome_wotlk plugin 0.38.0-dev)
 
 ## Credits & license

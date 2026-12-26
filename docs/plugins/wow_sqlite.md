@@ -37,11 +37,11 @@ Also shipped in the plugin directory:
 - `LibSQLite-1.0.lua` — the Lua half (plain Lua 5.1, no addon-specific code).
 - `test_addon/SqliteProbe/` — a runnable minimal example addon exercising the
   bridge, migrations, parameterised DML and the SavedVariables fallback.
-- [`examples/TradeSkillMaster_335_sqlite/`](../../examples/TradeSkillMaster_335_sqlite/)
-  — a complete example implementation of the plugin: TradeSkillMaster 2.8.3
-  for 3.3.5a with its AuctionDB scan history in a per-realm SQLite database
-  and every other module table mirrored into a second SQLite database (retains
-  its own original licenses).
+- [`TradeSkillMaster_335_sqlite`](https://github.com/KarazhanSucks/TradeSkillMaster_335_sqlite)
+  — a complete example implementation maintained in its own repository:
+  TradeSkillMaster 2.8.3 for 3.3.5a with its AuctionDB scan history in a
+  per-realm SQLite database and every other module table mirrored into a
+  second SQLite database (retains its own original licenses).
 - `third_party/sqlite/` — the unmodified SQLite 3.54.1 amalgamation
   (`sqlite3.c`, `sqlite3.h`), with provenance in its own `README.md`.
 

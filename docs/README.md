@@ -25,6 +25,6 @@ Per-component quick starts live next to the code
 [`plugins/awesome_wotlk/README.md`](../plugins/awesome_wotlk/README.md)).
 
 The complete example implementation of the SQLite bridge (TradeSkillMaster
-2.8.3 for 3.3.5a) lives in
-[`examples/TradeSkillMaster_335_sqlite/`](../examples/TradeSkillMaster_335_sqlite/README.md);
-see [`examples/README.md`](../examples/README.md).
+2.8.3 for 3.3.5a) is maintained in its own repository:
+[TradeSkillMaster_335_sqlite](https://github.com/KarazhanSucks/TradeSkillMaster_335_sqlite). See
+[`examples/README.md`](../examples/README.md).

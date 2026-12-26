@@ -30,7 +30,7 @@ wow335a_extensions/
 │   ├── wow_sqlite/          # dual-arch plugin: SQLite bridge for addons + LibSQLite-1.0 (x86 + x64)
 │   └── awesome_wotlk/       # 64-bit-only plugin: AwesomeWotLK port (under development, upstream v38)
 ├── examples/
-│   └── TradeSkillMaster_335_sqlite/ # example addon using the wow_sqlite plugin (own licenses)
+│   └── README.md            # links to example addons built on these plugins
 ├── Makefile                 # top-level build + dist/ staging
 ├── .github/workflows/       # CI
 ├── CHANGELOG.md             # component versions and changes
@@ -285,13 +285,15 @@ Rules that keep this simple:
 
 ### Examples
 
-`examples/` holds complete addons built on the plugins in this repository.
-The first is `examples/TradeSkillMaster_335_sqlite/`, the TradeSkillMaster
-2.8.3 "Revived" suite for 3.3.5a storing its AuctionDB scan history and module
-tables in SQLite through `plugins/wow_sqlite` (both architectures). Example
-addons are vendored with their own upstream licenses and are not covered by
-the repository's WTFPL+; they are not part of `make all` / `make dist` and
-carry no plugin version header. See [`examples/README.md`](../examples/README.md).
+`examples/` points to complete addons built on the plugins in this repository;
+the addon code lives in its own repository. The first is
+[TradeSkillMaster_335_sqlite](https://github.com/KarazhanSucks/TradeSkillMaster_335_sqlite),
+the TradeSkillMaster 2.8.3 "Revived" suite for 3.3.5a storing its AuctionDB
+scan history and module tables in SQLite through `plugins/wow_sqlite` (both
+architectures). Example addons keep their own upstream licenses and are not
+covered by the repository's WTFPL+; they are not part of `make all` /
+`make dist` and carry no plugin version header. See
+[`examples/README.md`](../examples/README.md).
 
 ### Documentation
 

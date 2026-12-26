@@ -35,6 +35,7 @@ all:
 	$(MAKE) -C plugins/mail_fix all
 	$(MAKE) -C plugins/billy_fixes all
 	$(MAKE) -C plugins/deep_trace all
+	$(MAKE) -C plugins/crash_log all
 
 dist: $(addprefix dist-,$(ARCHS))
 
@@ -87,4 +88,5 @@ clean:
 	$(MAKE) -C plugins/mail_fix clean
 	$(MAKE) -C plugins/billy_fixes clean
 	$(MAKE) -C plugins/deep_trace clean
+	$(MAKE) -C plugins/crash_log clean
 	rm -rf dist

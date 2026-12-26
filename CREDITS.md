@@ -56,6 +56,17 @@ for 64-bit clients), both developed for the client-side Warden and disconnect
 investigations. Both architectures are maintained here from version 0.1.0.
 See [`docs/plugins/deep_trace.md`](docs/plugins/deep_trace.md).
 
+## Plugin (crash_log)
+
+The `plugins/crash_log` plugin combines the earlier 32-bit passive crash
+logger and file-access tracer (`crash_log.dll`, built for the stock 3.3.5a
+client) with its 64-bit counterpart (`crash_log_64.dll`, reimplemented with
+signature-resolved sites for 64-bit clients), both maintained here from
+version 0.1.0. The crash report format follows the
+[wow-optimize](https://github.com/suprepupre/wow-optimize) crash reporter
+design (MIT License, Copyright (c) 2026 Aleksander); no code from that
+project is included. See [`docs/plugins/crash_log.md`](docs/plugins/crash_log.md).
+
 ## License
 
 This repository's own code and documentation are released under the WTFPL+

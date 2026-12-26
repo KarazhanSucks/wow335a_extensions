@@ -14,6 +14,7 @@ docs/
   plugins/mail_fix.md    # full implementation documentation for the mail_fix plugin
   plugins/billy_fixes.md # full implementation documentation for the billy_fixes plugin
   plugins/deep_trace.md  # full implementation documentation for the deep_trace plugin
+  plugins/crash_log.md   # full implementation documentation for the crash_log plugin
 loaders/
   x86/                   # 32-bit client: version.dll proxy loader + plugin manifest
   x64/                   # 64-bit client: VCRUNTIME140_1.dll proxy loader + plugin manifest
@@ -22,6 +23,7 @@ plugins/
   mail_fix/              # x64 plugin: remove the 60-second mailbox refresh throttle
   billy_fixes/           # x64 plugin: Billy Hoyle's default patch set in memory
   deep_trace/            # dual-arch plugin: passive execution tracer (32-bit + 64-bit)
+  crash_log/             # dual-arch plugin: passive crash logger + file-access tracer (32-bit + 64-bit)
 ```
 
 ## Loaders
@@ -50,6 +52,7 @@ or via CI (`.github/workflows/build.yml`, Linux MinGW and uploads artifacts).
 | [`plugins/mail_fix`](plugins/mail_fix/README.md) | 3.3.5a x64 (Waystone, WowClient64) — **64-bit only** | `mail_fix_64.dll`, `mail_fix_64.ini` | MinGW-w64 x86_64 + `make` |
 | [`plugins/billy_fixes`](plugins/billy_fixes/README.md) | 3.3.5a x64 (Waystone) — **64-bit only** | `billy_fixes_64.dll`, `billy_fixes_64.ini` | MinGW-w64 x86_64 + `make` |
 | [`plugins/deep_trace`](plugins/deep_trace/README.md) | 3.3.5a x86 (stock) and x64 (Waystone, WowClient64) — **both architectures** | `deep_trace.dll` + `deep_trace.ini` (x86); `deep_trace_64.dll` + `deep_trace_64.ini` (x64) | MinGW-w64 i686 + x86_64 + `make` |
+| [`plugins/crash_log`](plugins/crash_log/README.md) | 3.3.5a x86 (stock) and x64 (Waystone, WowClient64) — **both architectures** | `crash_log.dll` + `crash_log.ini` (x86); `crash_log_64.dll` + `crash_log_64.ini` (x64) | MinGW-w64 i686 + x86_64 + `make` |
 
 Build a plugin locally:
 
@@ -62,6 +65,8 @@ cd ../billy_fixes
 make all        # bin/x64/billy_fixes_64.dll + bin/x64/billy_fixes_64.ini
 cd ../deep_trace
 make all        # bin/x86/deep_trace.dll + .ini, bin/x64/deep_trace_64.dll + .ini
+cd ../crash_log
+make all        # bin/x86/crash_log.dll + .ini, bin/x64/crash_log_64.dll + .ini
 ```
 
 The top-level `make all` builds both loaders and all plugins. List installed
@@ -69,8 +74,10 @@ plugins in the loader manifest (e.g.
 `global_wtf = plugins\global_wtf_64.dll`,
 `mail_fix = plugins\mail_fix_64.dll`,
 `billy_fixes = plugins\billy_fixes_64.dll` and
-`deep_trace = plugins\deep_trace_64.dll` in `plugins_64.ini`; the 32-bit
-tracer is listed as `deep_trace = plugins\deep_trace.dll` in `plugins.ini`).
+`deep_trace = plugins\deep_trace_64.dll` and
+`crash_log = plugins\crash_log_64.dll` in `plugins_64.ini`; the 32-bit
+tracer and crash logger are listed as `deep_trace = plugins\deep_trace.dll`
+and `crash_log = plugins\crash_log.dll` in `plugins.ini`).
 
 ## Deploy
 
@@ -90,7 +97,9 @@ dist/x86/
 ├── plugins.ini      # manifest — list installed plugins
 └── plugins/
     ├── deep_trace.dll  # passive execution tracer (32-bit)
-    └── deep_trace.ini  # example config for deep_trace
+    ├── deep_trace.ini  # example config for deep_trace
+    ├── crash_log.dll   # passive crash logger + file-access tracer (32-bit)
+    └── crash_log.ini   # example config for crash_log
 ```
 
 `dist/x64/` is the equivalent overlay for 64-bit clients:
@@ -106,7 +115,9 @@ dist/x64/
     ├── billy_fixes_64.dll  # Billy Hoyle's patch set (64-bit only)
     ├── billy_fixes_64.ini  # example config for billy_fixes
     ├── deep_trace_64.dll   # passive execution tracer (64-bit)
-    └── deep_trace_64.ini   # example config for deep_trace
+    ├── deep_trace_64.ini   # example config for deep_trace
+    ├── crash_log_64.dll    # passive crash logger + file-access tracer (64-bit)
+    └── crash_log_64.ini    # example config for crash_log
 ```
 
 Copy the contents of `dist/x86/` over a WoW 3.3.5a install (or extract
@@ -126,7 +137,8 @@ See [`docs/loaders/x86.md`](docs/loaders/x86.md),
 [`docs/plugins/global_wtf.md`](docs/plugins/global_wtf.md),
 [`docs/plugins/mail_fix.md`](docs/plugins/mail_fix.md) and
 [`docs/plugins/billy_fixes.md`](docs/plugins/billy_fixes.md) and
-[`docs/plugins/deep_trace.md`](docs/plugins/deep_trace.md) for the complete
+[`docs/plugins/deep_trace.md`](docs/plugins/deep_trace.md) and
+[`docs/plugins/crash_log.md`](docs/plugins/crash_log.md) for the complete
 implementation references (proxy layer, plugin manifest, initializer
 invocation, site verification and patch/detour, logging, constraints).
 
@@ -139,7 +151,8 @@ invocation, site verification and patch/detour, logging, constraints).
 - [`docs/plugins/mail_fix.md`](docs/plugins/mail_fix.md) — mail_fix plugin implementation
 - [`docs/plugins/billy_fixes.md`](docs/plugins/billy_fixes.md) — billy_fixes plugin implementation
 - [`docs/plugins/deep_trace.md`](docs/plugins/deep_trace.md) — deep_trace plugin implementation (32-bit + 64-bit)
-- [`CHANGELOG.md`](CHANGELOG.md) — versions and changes (x86 loader 0.1.0, x64 loader 0.1.0, global_wtf plugin 0.1.0, mail_fix plugin 0.1.0, billy_fixes plugin 0.1.0, deep_trace plugin 0.1.0)
+- [`docs/plugins/crash_log.md`](docs/plugins/crash_log.md) — crash_log plugin implementation (32-bit + 64-bit)
+- [`CHANGELOG.md`](CHANGELOG.md) — versions and changes (x86 loader 0.1.0, x64 loader 0.1.0, global_wtf plugin 0.1.0, mail_fix plugin 0.1.0, billy_fixes plugin 0.1.0, deep_trace plugin 0.1.0, crash_log plugin 0.1.0)
 
 ## Credits & license
 

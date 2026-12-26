@@ -189,3 +189,53 @@ jobs:
           path: |
             plugins/deep_trace/bin/x64/deep_trace_64.dll
             plugins/deep_trace/bin/x64/deep_trace_64.ini
+
+  build-mingw-x86-crash-log:
+    name: Linux MinGW (i686-w64-mingw32) — crash_log plugin
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install MinGW-w64
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++-mingw-w64-i686 make
+
+      - name: Build with Make
+        working-directory: plugins/crash_log
+        run: |
+          make x86
+
+      - name: Upload Binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: wow-plugin-crash-log-x86
+          path: |
+            plugins/crash_log/bin/x86/crash_log.dll
+            plugins/crash_log/bin/x86/crash_log.ini
+
+  build-mingw-x64-crash-log:
+    name: Linux MinGW (x86_64-w64-mingw32) — crash_log plugin
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install MinGW-w64
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++-mingw-w64-x86-64 make
+
+      - name: Build with Make
+        working-directory: plugins/crash_log
+        run: |
+          make x64
+
+      - name: Upload Binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: wow-plugin-crash-log-x64
+          path: |
+            plugins/crash_log/bin/x64/crash_log_64.dll
+            plugins/crash_log/bin/x64/crash_log_64.ini

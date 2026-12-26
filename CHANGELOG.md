@@ -7,7 +7,77 @@ component is versioned independently: the x86 loader's version lives in
 `plugins/<name>/src/<name>_version.h`. Each is logged at startup in the first
 line of its own log (`dll_loader.log` / `dll_loader_64.log` /
 `global_wtf_64.log` / `mail_fix_64.log` / `billy_fixes_64.log` /
-`deep_trace.log` / `deep_trace_64.log`).
+`deep_trace.log` / `deep_trace_64.log` / `crash_logs\session_*.log` /
+`crash_logs_64\session_*.log`).
+
+## crash_log (dual-arch plugin)
+
+### 0.1.0 — 2026-12-26
+
+- Initial versioned release of the dual-architecture `crash_log` plugin,
+  bringing the 32-bit build (`crash_log.dll` + `crash_log.ini`, loaded by
+  `loaders/x86`) and the 64-bit build (`crash_log_64.dll` +
+  `crash_log_64.ini`, loaded by `loaders/x64`) together in one plugin with a
+  shared version.
+- Passive crash capture and file-access tracing only: every hook calls the
+  original and returns its exact result, the exception filter chain is
+  preserved, no packet is sent and no foreign code is injected.
+- Shared capture pipeline in both builds: vectored first-chance exception
+  handler (fatal-class exceptions logged, `EXCEPTION_CONTINUE_SEARCH`
+  returned), one-shot unhandled-exception filter that flushes the session
+  log, writes a text crash report and chains to the previously registered
+  filter, `ExitProcess`/`TerminateProcess` and
+  `SetUnhandledExceptionFilter` hooks, session log
+  `session_YYYYMMDD_HHMMSS.log`, text report `crash_YYYYMMDD_HHMMSS.txt` and
+  minidump `crash_YYYYMMDD_HHMMSS.dmp` from the System32 `dbghelp.dll`.
+  Output goes to `crash_logs\` (x86) or `crash_logs_64\` (x64) beside the
+  DLL.
+- Shared file tracing: MPQ content opens with archive, flags, caller, name
+  and result; DBC loader open path; WDBC header accumulator (magic, rows,
+  fields, record size, string block); optional capped per-read DBC trace
+  (`LogDbcReads`, 200,000-line cap); on-disk opens (`CreateFileA` in both
+  builds, plus `CreateFileW` on x64) including failures such as missing
+  `patch-*.MPQ` archives; 256-entry flight rings for MPQ and on-disk opens
+  reported in every crash report.
+- Same five `[crash_log]` keys, defaults and `GetPrivateProfileIntA` reader
+  in both builds: `Enabled=1`, `LogMpqOpens=1`, `LogCreateFile=1`,
+  `LogDbcHeaders=1`, `LogDbcReads=0`; the shipped ini files use the
+  normal-play profile (all `Log*` keys `0`, `Enabled=1`). With `Enabled=0`
+  trace hooks are skipped while crash capture and the session log stay
+  active.
+- 32-bit build: monolithic sources over the verified stock 3.3.5a addresses
+  (`0x0045FA10` core MPQ open, `0x00424B50` DBC open helper, `0x00422530`
+  stream read dispatch) plus runtime-resolved `CreateFileA`; EBP chain and raw
+  ESP stack scan; initializes from `DllMain` (no exported initializer; the
+  x86 loader keeps DllMain-only plugins loaded); whole-instruction E9 detour
+  engine with chained-hook support.
+- 64-bit build: modular sources with no client address compiled in —
+  `SFile::OpenEx` (collapsing the two 32-bit open hooks into one), the Mopaq
+  wrapper with digest verification, `SFileReadFile` read dispatch with the
+  stream-type switch and the DBC loader probe resolved by signature and
+  checked structurally, each site failing closed to its own feature;
+  quiesced hook installer with install mutex, near-island checks and
+  instruction cache flush; RSP return-address scan plus raw stack scan;
+  `%USERPROFILE%` path redaction; exports `ModuleInitialize(HMODULE)`
+  resolved and called by the x64 loader; `DllMain` performs early capture
+  only.
+- Parity documented in `docs/plugins/crash_log.md`: both builds share the
+  five config keys and reader, session log format, crash capture layers,
+  report sections, minidump resolution, output file names and effective
+  last-256 flight recorder; intentional differences are the fixed-address vs
+  signature-resolved sites, two vs one open hook, `CreateFileA` only vs
+  `CreateFileA`/`CreateFileW` with redaction, EBP vs RSP return-address scan,
+  and `DllMain`-only vs `ModuleInitialize(HMODULE)`.
+- Shared plugin version `0.1.0` and config/site format version `1` in
+  `src/crash_log_version.h`, logged in the first line of both session logs.
+- Builds with MinGW-w64 (`make all`, or `make x86` / `make x64`) into
+  `bin/x86/crash_log.dll` + `bin/x86/crash_log.ini` and
+  `bin/x64/crash_log_64.dll` + `bin/x64/crash_log_64.ini`, statically linked
+  and importing only system DLLs.
+- Top-level `make all` builds both architectures; `make dist-x86` and
+  `make dist-x64` stage the matching plugin files into `dist/<arch>/plugins/`;
+  CI builds each architecture in its own job and uploads
+  `wow-plugin-crash-log-x86` and `wow-plugin-crash-log-x64`.
 
 ## deep_trace (dual-arch plugin)
 

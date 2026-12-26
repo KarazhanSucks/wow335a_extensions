@@ -14,7 +14,8 @@ wow335a_extensions/
 │   ├── plugins/global_wtf.md # global_wtf plugin implementation reference
 │   ├── plugins/mail_fix.md  # mail_fix plugin implementation reference
 │   ├── plugins/billy_fixes.md # billy_fixes plugin implementation reference
-│   └── plugins/deep_trace.md # deep_trace plugin implementation reference (x86 + x64)
+│   ├── plugins/deep_trace.md # deep_trace plugin implementation reference (x86 + x64)
+│   └── plugins/crash_log.md  # crash_log plugin implementation reference (x86 + x64)
 ├── loaders/
 │   ├── x86/                 # 32-bit client loader (version.dll proxy + plugin manifest)
 │   └── x64/                 # 64-bit client loader (VCRUNTIME140_1.dll proxy + plugin manifest)
@@ -22,7 +23,8 @@ wow335a_extensions/
 │   ├── global_wtf/          # 64-bit-only plugin: shared WTF\Account\global SavedVariables
 │   ├── mail_fix/            # 64-bit-only plugin: removes the mailbox refresh throttle
 │   ├── billy_fixes/         # 64-bit-only plugin: Billy Hoyle's default patch set
-│   └── deep_trace/          # dual-arch plugin: passive execution tracer (x86 + x64)
+│   ├── deep_trace/          # dual-arch plugin: passive execution tracer (x86 + x64)
+│   └── crash_log/           # dual-arch plugin: passive crash logger + file-access tracer (x86 + x64)
 ├── Makefile                 # top-level build + dist/ staging
 ├── .github/workflows/       # CI
 ├── CHANGELOG.md             # component versions and changes
@@ -135,11 +137,23 @@ Current plugins:
   async-read tracing); the x86 build uses the verified stock 3.3.5a addresses
   and the x64 build resolves its sites by signature. Reference:
   [`plugins/deep_trace.md`](plugins/deep_trace.md).
+- `plugins/crash_log/` — **both architectures**: `bin/x86/crash_log.dll` +
+  `crash_log.ini` loaded by `loaders/x86` via `plugins.ini`, and
+  `bin/x64/crash_log_64.dll` + `crash_log_64.ini` loaded by `loaders/x64`
+  via `plugins_64.ini`. Passive crash logger and file-access tracer (vectored
+  first-chance handler, unhandled-exception filter with chaining,
+  `ExitProcess`/`TerminateProcess`/`SetUnhandledExceptionFilter` hooks, text
+  crash report, System32 `dbghelp.dll` minidump, session log, MPQ/on-disk
+  open flight rings, WDBC header accumulator and optional capped DBC read
+  trace); the x86 build uses the verified stock 3.3.5a addresses and the x64
+  build resolves its sites by signature. Reference:
+  [`plugins/crash_log.md`](plugins/crash_log.md).
 
 Plugin versions live in each plugin's `src/<name>_version.h`, are printed in
 the first line of the plugin's own log (`global_wtf_64.log` /
 `mail_fix_64.log` / `billy_fixes_64.log` / `deep_trace.log` /
-`deep_trace_64.log`) and recorded in `CHANGELOG.md`.
+`deep_trace_64.log` / `crash_logs\session_*.log` /
+`crash_logs_64\session_*.log`) and recorded in `CHANGELOG.md`.
 
 ### Deployment
 
@@ -174,13 +188,15 @@ Deploying means copying the contents of `dist/x86/` over the game folder
 (overwriting `version.dll` / `plugins.ini`), or letting a release zip do
 the same. First-party plugins live under `plugins/` and are referenced in
 `plugins.ini` with relative paths such as
-`my_plugin = plugins\my_plugin.dll` (the 32-bit tracer is
-`deep_trace = plugins\deep_trace.dll`); x64 first-party plugins go under
+`my_plugin = plugins\my_plugin.dll` (the 32-bit tracer and crash logger are
+`deep_trace = plugins\deep_trace.dll` and
+`crash_log = plugins\crash_log.dll`); x64 first-party plugins go under
 `plugins/` as well and are referenced in `plugins_64.ini` with relative
 paths such as `global_wtf = plugins\global_wtf_64.dll`,
 `mail_fix = plugins\mail_fix_64.dll`,
-`billy_fixes = plugins\billy_fixes_64.dll` or
-`deep_trace = plugins\deep_trace_64.dll` (the x64 loader uses
+`billy_fixes = plugins\billy_fixes_64.dll`,
+`deep_trace = plugins\deep_trace_64.dll` or
+`crash_log = plugins\crash_log_64.dll` (the x64 loader uses
 `SetCurrentDirectoryA`/`SetDllDirectoryA` to the game folder rather than
 `LOAD_WITH_ALTERED_SEARCH_PATH`). A folder shared by the 32-bit and 64-bit
 clients holds both proxies and both manifests; Windows maps only the proxy
@@ -216,11 +232,13 @@ Rules that keep this simple:
   `plugins/global_wtf/src/global_wtf_version.h`,
   `plugins/mail_fix/src/mail_fix_version.h`,
   `plugins/billy_fixes/src/billy_fixes_version.h`,
-  `plugins/deep_trace/src/deep_trace_version.h`, shared by both deep_trace
-  architectures); each is logged in the first line of its own log
+  `plugins/deep_trace/src/deep_trace_version.h` and
+  `plugins/crash_log/src/crash_log_version.h`, shared by both architectures of
+  their plugin); each is logged in the first line of its own log
   (`dll_loader.log` / `dll_loader_64.log` / `global_wtf_64.log` /
   `mail_fix_64.log` / `billy_fixes_64.log` / `deep_trace.log` /
-  `deep_trace_64.log`) and recorded in `CHANGELOG.md`.
+  `deep_trace_64.log` / `crash_logs\session_*.log` /
+  `crash_logs_64\session_*.log`) and recorded in `CHANGELOG.md`.
 
 ### Documentation
 

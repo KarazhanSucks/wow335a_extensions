@@ -114,6 +114,39 @@ constexpr char kWardenProcessSigMsvc[] =
     "8B 0D ?? ?? ?? ?? 89 05 ?? ?? ?? ?? 85 C9";
 constexpr size_t kWardenMsvcLeaveWindow = 0x100;
 
+// The v0.9.2 rebuilds keep the same polling function with a larger frame:
+// saves rbx, pushes rdi, sub rsp,0xa0, cookie at [rsp+0x90], the IAT-indirect
+// EnterCriticalSection, a flags guard, the OsGetAsyncTimeMs call, the
+// last-processed store (89 05) and the previous-tick load (8B 0D).  1958706b
+// has no nop after the `movzx eax,byte [rip+flag]` (store at +0x4C); 8ce11531
+// has one (store at +0x4D).
+constexpr char kWardenProcessSigV092a[] =
+    "48 89 5C 24 08 57 48 81 EC A0 00 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 "
+    "48 89 84 24 90 00 00 00 48 8D 0D ?? ?? ?? ?? FF 15 ?? ?? ?? ?? "
+    "80 3D ?? ?? ?? ?? 00 74 ?? 0F B6 05 ?? ?? ?? ?? 84 C0 74 07 33 C9 "
+    "E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? 89 05 ?? ?? ?? ?? 8B 0D";
+constexpr char kWardenProcessSigV092b[] =
+    "48 89 5C 24 08 57 48 81 EC A0 00 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 "
+    "48 89 84 24 90 00 00 00 48 8D 0D ?? ?? ?? ?? FF 15 ?? ?? ?? ?? "
+    "80 3D ?? ?? ?? ?? 00 74 ?? 0F B6 05 ?? ?? ?? ?? 90 84 C0 74 07 33 C9 "
+    "E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? 89 05 ?? ?? ?? ?? 8B 0D";
+constexpr size_t kWardenV092CritsectFirst = 0x1F;
+constexpr size_t kWardenV092aLastProcessTime = 0x4C;
+constexpr size_t kWardenV092bLastProcessTime = 0x4D;
+constexpr size_t kWardenV092LeaveWindow = 0x200;
+
+// v0.9.2 WardenClient_Initialize: the function that registers the Warden
+// opcodes.  On v0.9.2 the 0x2E6 registration (and the 0x4B8/0x2E9 ones) sit
+// inside it, and the opcode is folded from three opaque constants stored as
+// `c7 45 <slot> imm32` ([rbp-0x21], [rbp-0x1d], [rbp-0x25]) followed by
+// `lea rdx,[receiver]; call SetMessageHandler`.
+constexpr char kWardenInitSigV092[] =
+    "48 89 5C 24 ?? 48 89 7C 24 ?? 55 48 8D 6C 24 ?? 48 81 EC ?? 00 00 00 "
+    "48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 45 ?? 48 8D 0D ?? ?? ?? ?? "
+    "FF 15 ?? ?? ?? ?? E8 ?? ?? ?? ?? E8 ?? ?? ?? ??";
+constexpr size_t kRegistrationV092ScanWindow = 0x500;
+constexpr size_t kRegistrationV092SlotsBack = 0x70;
+
 // Async file-read waits (LogAsyncReads=1).  The 32-bit build hooked two stock
 // addresses; neither exists in a 64-bit image, so both functions are resolved
 // by signature here.  Each site has several code-generator spellings and the
@@ -174,8 +207,15 @@ constexpr char kAsyncWaitAllMsvcSig[] =
     "48 89 7C 24 50 33 FF 45 85 C0 74 ?? 0F 1F 40 00 "
     "66 0F 1F 84 00 00 00 00 00 48 8B 05 ?? ?? ?? ?? 48 8B 14 F8 "
     "48 85 D2 74 ?? FF D2";
+// v0.9.2-1958706b's AsyncFileReadWaitAll: same body but the loop-entry guard
+// is `cmp edi, r8d; jae` (41 3B F8 73) rather than `test r8d,r8d; je`.
+constexpr char kAsyncWaitAllMsvcV092aSig[] =
+    "48 83 EC 58 44 8B 05 ?? ?? ?? ?? 0F 29 7C 24 30 48 89 5C 24 60 33 DB "
+    "48 89 7C 24 50 33 FF 41 3B F8 73 ?? 0F 1F 40 00 "
+    "66 0F 1F 84 00 00 00 00 00 48 8B 05 ?? ?? ?? ?? 48 8B 14 F8 "
+    "48 85 D2 74 ?? FF D2";
 constexpr const char* const kAsyncWaitAllShapes[] = {
-    "old", "new", "wow64-1101", "msvc",
+    "old", "new", "wow64-1101", "msvc", "msvc-v092a",
 };
 
 // The target of an `E9 rel32` or `E8 rel32` at `opcode`.  The five bytes must
@@ -340,6 +380,11 @@ bool ResolveSend2(Sites& sites, Logger& logger, bool* same_connection) {
 }
 
 bool ResolveRegistration(Sites& sites, Logger& logger) {
+    uint8_t* found = nullptr;
+    uint8_t* receiver = nullptr;
+    size_t call_offset = kRegistrationCall;
+    bool v092 = false;
+
     pattern::Signature signature;
     if (!pattern::Compile(kRegistrationSig, signature)) {
         LogDisabled(logger, "WardenRegistration",
@@ -349,7 +394,6 @@ bool ResolveRegistration(Sites& sites, Logger& logger) {
     const std::vector<size_t> hits =
         pattern::Scan(sites.text_base, sites.text_size, signature);
 
-    uint8_t* found = nullptr;
     int executable_targets = 0;
     for (size_t offset : hits) {
         uint8_t* const candidate = sites.text_base + offset;
@@ -359,7 +403,85 @@ bool ResolveRegistration(Sites& sites, Logger& logger) {
         ++executable_targets;
         if (executable_targets == 1) found = candidate;
     }
-    if (executable_targets != 1) {
+    if (hits.empty()) {
+        // v0.9.2: the registration sits inside WardenClient_Initialize and
+        // folds its opcode from three opaque constants before moving them into
+        // ecx.  The random term is x*(x-1) & 1, always zero, so the two
+        // measured fold orders (A-B)^C and (A-C)^B give the static opcode.
+        // Keep the one `lea rdx; call` whose fold is 0x2E6.
+        pattern::Signature init_sig;
+        if (!pattern::Compile(kWardenInitSigV092, init_sig)) {
+            LogDisabled(logger, "WardenRegistration",
+                        "the v0.9.2 WardenClient_Initialize signature failed "
+                        "to compile");
+            return false;
+        }
+        const std::vector<size_t> init_hits =
+            pattern::Scan(sites.text_base, sites.text_size, init_sig);
+        if (init_hits.size() != 1) {
+            char why[160];
+            std::snprintf(why, sizeof why,
+                          "0 literal matches and %zu v0.9.2 "
+                          "WardenClient_Initialize matches, expected one",
+                          init_hits.size());
+            LogDisabled(logger, "WardenRegistration", why);
+            return false;
+        }
+        uint8_t* const init = sites.text_base + init_hits[0];
+        const size_t room = sites.text_size - init_hits[0];
+        const size_t window = room < kRegistrationV092ScanWindow
+                                  ? room
+                                  : kRegistrationV092ScanWindow;
+        int folded_matches = 0;
+        for (size_t off = kRegistrationV092SlotsBack;
+             off + 12 <= window; ++off) {
+            if (!(init[off] == 0x48 && init[off + 1] == 0x8D &&
+                  init[off + 2] == 0x15 && init[off + 7] == 0xE8)) {
+                continue;
+            }
+            bool have[3] = {false, false, false};
+            uint32_t value[3] = {0, 0, 0};
+            bool conflict = false;
+            for (size_t k = off - kRegistrationV092SlotsBack; k + 7 <= off;
+                 ++k) {
+                if (!(init[k] == 0xC7 && init[k + 1] == 0x45)) continue;
+                int slot = -1;
+                if (init[k + 2] == 0xDF) slot = 0;      // [rbp-0x21]
+                else if (init[k + 2] == 0xE3) slot = 1; // [rbp-0x1d]
+                else if (init[k + 2] == 0xDB) slot = 2; // [rbp-0x25]
+                if (slot < 0) continue;
+                uint32_t imm = 0;
+                std::memcpy(&imm, init + k + 3, sizeof imm);
+                if (have[slot] && value[slot] != imm) conflict = true;
+                have[slot] = true;
+                value[slot] = imm;
+                k += 6;
+            }
+            if (conflict || !have[0] || !have[1] || !have[2]) continue;
+            const uint32_t op_a =
+                (value[0] - value[1]) ^ value[2];  // (A-B)^C
+            const uint32_t op_b =
+                (value[0] - value[2]) ^ value[1];  // (A-C)^B
+            if (op_a != 0x2E6 && op_b != 0x2E6) continue;
+            ++folded_matches;
+            if (folded_matches == 1) {
+                found = init + off;
+                receiver = pattern::RipTarget(
+                    found, pattern::kRipDispLast);
+                call_offset = 7;
+                v092 = true;
+            }
+        }
+        if (folded_matches != 1) {
+            char why[160];
+            std::snprintf(why, sizeof why,
+                          "0 literal matches and %d v0.9.2 folded-0x2E6 "
+                          "registrations, expected one",
+                          folded_matches);
+            LogDisabled(logger, "WardenRegistration", why);
+            return false;
+        }
+    } else if (executable_targets != 1) {
         char why[128];
         std::snprintf(why, sizeof why,
                       "%d of %d matches load a .text address into rdx, "
@@ -369,13 +491,16 @@ bool ResolveRegistration(Sites& sites, Logger& logger) {
         return false;
     }
 
-    uint8_t* const receiver = pattern::RipTarget(
-        found + kRegistrationLea, pattern::kRipDispLast);
+    if (receiver == nullptr) {
+        receiver = pattern::RipTarget(found + kRegistrationLea,
+                                      pattern::kRipDispLast);
+    }
     sites.registration_site = found;
     sites.receiver = receiver;
     sites.receiver_ok = true;
     LogRva(logger, sites, "WardenRegistration", found,
-           "receiver=" + Hex(reinterpret_cast<uintptr_t>(receiver)));
+           "receiver=" + Hex(reinterpret_cast<uintptr_t>(receiver)) +
+               (v092 ? " (v0.9.2 folded opcode)" : ""));
 
     if (sites.set_message_handler == nullptr) {
         LogDisabled(logger, "WardenRegistration",
@@ -383,12 +508,12 @@ bool ResolveRegistration(Sites& sites, Logger& logger) {
                     "call target cannot be confirmed");
         return false;
     }
-    if (!InText(sites, found + kRegistrationCall, 5)) {
+    if (!InText(sites, found + call_offset, 5)) {
         LogDisabled(logger, "WardenRegistration",
                     "the registration's call leaves .text");
         return false;
     }
-    uint8_t* const called = Rel32Target(found + kRegistrationCall);
+    uint8_t* const called = Rel32Target(found + call_offset);
     if (called != sites.set_message_handler) {
         LogDisabled(logger, "WardenRegistration",
                     "the registration's call target is not SetMessageHandler");
@@ -461,7 +586,7 @@ bool ResolveAsyncWait(Sites& sites, Logger& logger) {
 bool ResolveAsyncWaitAll(Sites& sites, Logger& logger) {
     const char* const signatures[] = {
         kAsyncWaitAllOldSig, kAsyncWaitAllNewSig, kAsyncWaitAllWow64Sig,
-        kAsyncWaitAllMsvcSig,
+        kAsyncWaitAllMsvcSig, kAsyncWaitAllMsvcV092aSig,
     };
     int variant = -1;
     std::string error;
@@ -479,22 +604,65 @@ bool ResolveAsyncWaitAll(Sites& sites, Logger& logger) {
     return true;
 }
 
+struct WardenProcessSpelling {
+    const char* signature;
+    size_t critsect_first;
+    size_t last_process_time;
+    size_t leave_window;  // 0: the legacy same-offset second lea; else scan
+    const char* shape;
+};
+
+constexpr WardenProcessSpelling kWardenProcessSpellings[] = {
+    {kWardenProcessSig, kWardenCritsectFirst, kWardenLastProcessTime, 0,
+     "legacy"},
+    {kWardenProcessSigMsvc, kWardenCritsectFirst, kWardenLastProcessTime,
+     kWardenMsvcLeaveWindow, "msvc"},
+    {kWardenProcessSigV092a, kWardenV092CritsectFirst,
+     kWardenV092aLastProcessTime, kWardenV092LeaveWindow, "v092a"},
+    {kWardenProcessSigV092b, kWardenV092CritsectFirst,
+     kWardenV092bLastProcessTime, kWardenV092LeaveWindow, "v092b"},
+};
+
 bool ResolveWardenProcess(Sites& sites, Logger& logger) {
-    const char* const signatures[] = {kWardenProcessSig,
-                                      kWardenProcessSigMsvc};
+    constexpr size_t kCount =
+        sizeof(kWardenProcessSpellings) / sizeof(kWardenProcessSpellings[0]);
+    uint8_t* site = nullptr;
     int variant = -1;
-    std::string error;
-    uint8_t* const site = ResolveUniqueAny(
-        sites, signatures, sizeof(signatures) / sizeof(signatures[0]),
-        "WardenClient::Process", variant, error);
-    if (site == nullptr) {
-        LogDisabled(logger, "WardenProcess", error);
+    size_t total = 0;
+    for (size_t i = 0; i < kCount; ++i) {
+        pattern::Signature compiled;
+        if (!pattern::Compile(kWardenProcessSpellings[i].signature, compiled)) {
+            LogDisabled(logger, "WardenProcess",
+                        "a WardenClient::Process signature failed to compile");
+            return false;
+        }
+        const std::vector<size_t> hits =
+            pattern::Scan(sites.text_base, sites.text_size, compiled);
+        if (!hits.empty() && site == nullptr) {
+            site = sites.text_base + hits[0];
+            variant = static_cast<int>(i);
+        }
+        total += hits.size();
+    }
+    if (total == 0) {
+        LogDisabled(logger, "WardenProcess",
+                    "no measured spelling matched (" + std::to_string(kCount) +
+                        " spellings)");
+        return false;
+    }
+    if (total > 1) {
+        LogDisabled(logger, "WardenProcess",
+                    "WardenClient::Process is ambiguous (" +
+                        std::to_string(total) + " matches across " +
+                        std::to_string(kCount) + " spellings); refusing");
         return false;
     }
 
-    uint8_t* const first = pattern::RipTarget(
-        site + kWardenCritsectFirst, pattern::kRipDispLast);
-    if (variant == 0) {
+    const WardenProcessSpelling& spelling = kWardenProcessSpellings[variant];
+    uint8_t* const first =
+        pattern::RipTarget(site + spelling.critsect_first,
+                           pattern::kRipDispLast);
+    if (spelling.leave_window == 0) {
         uint8_t* const second = pattern::RipTarget(
             site + kWardenCritsectSecond, pattern::kRipDispLast);
         if (first != second) {
@@ -503,19 +671,19 @@ bool ResolveWardenProcess(Sites& sites, Logger& logger) {
             return false;
         }
     } else {
-        // MSVC body: the unlock path reloads the same critical section into
-        // rcx later in the function.  The body between the timestamp store
-        // and the unlock varies, so scan the first 0x100 bytes for a second
-        // `48 8D 0D disp32` targeting exactly the first lea's address.
+        // WowClient64 bodies: the unlock path reloads the same critical
+        // section into rcx later in the function.  The body between the
+        // timestamp store and the unlock varies, so scan the measured window
+        // for a second `48 8D 0D disp32` targeting the first lea's address.
         const uintptr_t begin = reinterpret_cast<uintptr_t>(sites.text_base);
         const uintptr_t at = reinterpret_cast<uintptr_t>(site);
         const size_t available =
             (at >= begin && at < begin + sites.text_size)
                 ? static_cast<size_t>(begin + sites.text_size - at)
                 : 0;
-        const size_t window = available < kWardenMsvcLeaveWindow
+        const size_t window = available < spelling.leave_window
                                   ? available
-                                  : kWardenMsvcLeaveWindow;
+                                  : spelling.leave_window;
         bool second_seen = false;
         for (size_t i = 8; i + 7 <= window; ++i) {
             if (site[i] == 0x48 && site[i + 1] == 0x8D &&
@@ -530,14 +698,17 @@ bool ResolveWardenProcess(Sites& sites, Logger& logger) {
             }
         }
         if (!second_seen) {
-            LogDisabled(logger, "WardenProcess",
-                        "the MSVC-shaped body has no second critical-section "
-                        "load inside its first 0x100 bytes");
+            char why[128];
+            std::snprintf(why, sizeof why,
+                          "the %s body has no second critical-section "
+                          "load inside its first 0x%zX bytes",
+                          spelling.shape, spelling.leave_window);
+            LogDisabled(logger, "WardenProcess", why);
             return false;
         }
     }
     uint8_t* const last_process =
-        RipTargetStoreDword(site + kWardenLastProcessTime);
+        RipTargetStoreDword(site + spelling.last_process_time);
 
     const uintptr_t critsect = reinterpret_cast<uintptr_t>(first);
     const uintptr_t last_process_time = reinterpret_cast<uintptr_t>(last_process);
@@ -561,11 +732,11 @@ bool ResolveWardenProcess(Sites& sites, Logger& logger) {
     sites.warden_process = site;
     sites.warden_critsect = critsect;
     sites.warden_last_process_time = last_process_time;
-    sites.warden_shape = variant == 0 ? 1 : 2;
+    sites.warden_shape = static_cast<uint32_t>(variant + 1);
     LogRva(logger, sites, "WardenProcess", site,
            "critsect=" + Hex(critsect) +
                " lastProcessTime=" + Hex(last_process_time) +
-               (variant == 0 ? " shape=legacy" : " shape=msvc"));
+               " shape=" + spelling.shape);
     return true;
 }
 

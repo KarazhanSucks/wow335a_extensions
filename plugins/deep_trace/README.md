@@ -7,7 +7,7 @@ functions, attributing every event to `module+offset`. It never sends packets,
 never patches client state and never dumps module code.
 
 > Full implementation reference: [`../../docs/plugins/deep_trace.md`](../../docs/plugins/deep_trace.md).
-> Current plugin version: **0.1.0** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
+> Current plugin version: **0.2.0** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
 
 ## Deliverables
 
@@ -74,12 +74,12 @@ and in the example ini files.
 
 ## Versioning
 
-Both builds share `src/deep_trace_version.h` (`0.1.0`, config/site format `1`).
+Both builds share `src/deep_trace_version.h` (`0.2.0`, config/site format `1`).
 The version is printed in the first line of the log:
 
 ```text
-[YYYY-MM-DD HH:MM:SS.mmm] deep_trace: ---- deep_trace (deep_trace.dll) v0.1.0 ----
-[YYYY-MM-DD HH:MM:SS.mmm] deep_trace: ---- deep_trace (deep_trace_64.dll) v0.1.0 ----
+[YYYY-MM-DD HH:MM:SS.mmm] deep_trace: ---- deep_trace (deep_trace.dll) v0.2.0 ----
+[YYYY-MM-DD HH:MM:SS.mmm] deep_trace: ---- deep_trace (deep_trace_64.dll) v0.2.0 ----
 ```
 
 Changes are recorded in [`../../CHANGELOG.md`](../../CHANGELOG.md).
@@ -109,8 +109,10 @@ architectures in separate jobs and uploads `wow-plugin-deep-trace-x86` and
   `0x004BA060`/`0x004BAE10`) are the verified stock 3.3.5a (build 12340)
   layout, so the plugin is specific to that client family.
 - **64-bit**: no client address is compiled in — sites are resolved by
-  signature at load and checked structurally; an unresolved site disables only
-  the feature that needs it. `ModuleInitialize(HMODULE)` is resolved and
-  called by [`loaders/x64`](../../loaders/x64/README.md).
+  signature at load and checked structurally (including the v0.9.2
+  `WowClient64` Warden, async-read and folded-registration spellings); an
+  unresolved site disables only the feature that needs it.
+  `ModuleInitialize(HMODULE)` is resolved and called by
+  [`loaders/x64`](../../loaders/x64/README.md).
 - `DeepTraceDiagnoseNow` is exported by both builds for manual, on-demand
   handler dump and executable snapshot.

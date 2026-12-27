@@ -223,12 +223,19 @@ bool WardenGlobalsAdjacent(uintptr_t critsect, uintptr_t last_process_time,
         if (why) *why = "the Warden globals decoded to null";
         return false;
     }
-    if (last_process_time <= critsect) {
-        if (why) *why = "the Warden timestamp does not follow the critical "
-                        "section";
+    if (last_process_time == critsect) {
+        if (why) *why = "the Warden timestamp and the critical section are "
+                        "the same address";
         return false;
     }
-    if (last_process_time - critsect > 0x1000) {
+    // The 0x38 (Waystone) and v0.9.1 MSVC pair put the timestamp after the
+    // critical section; the v0.9.2 rebuilds put it before it (1958706b -0x308,
+    // 8ce11531 -0x68 from the lea) and still inside the same small data
+    // region, so either order is accepted up to the same distance limit.
+    const uintptr_t distance = last_process_time > critsect
+                                   ? last_process_time - critsect
+                                   : critsect - last_process_time;
+    if (distance > 0x1000) {
         if (why) *why = "the Warden globals are too far apart to be the "
                         "sampled pair";
         return false;

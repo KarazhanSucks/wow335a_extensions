@@ -14,9 +14,11 @@
 // logged, and disables only the feature that needed it.
 //
 // The MSVC-built WowClient64 image is also a target.  Its SetMessageHandler,
-// Send2 and WardenRegistration bodies match the Waystone signatures exactly;
-// its dispatch leaf has the bounded shape and its WardenClient::Process body
-// has a second measured signature (`kWardenProcessSigMsvc`) because it calls
+// Send2 and WardenRegistration bodies match the Waystone signatures exactly
+// (on v0.9.2 the registration is found instead by a folded-opcode fallback
+// inside WardenClient_Initialize); its dispatch leaf has the bounded shape
+// and its WardenClient::Process body has measured signatures
+// (`kWardenProcessSigMsvc` and the v0.9.2 spellings) because it calls
 // Enter/LeaveCriticalSection through the IAT and carries extra logic.
 //
 // Nothing here writes client memory.  The connection slot is read, never stored.
@@ -65,7 +67,8 @@ struct Sites {
     uintptr_t warden_critsect = 0;
     uintptr_t warden_last_process_time = 0;
     // 1 = legacy Waystone/Wow64 body, 2 = MSVC WowClient64 body (IAT calls,
-    // extra safety-gate logic before the leave).
+    // extra safety-gate logic before the leave), 3 = v0.9.2-1958706b
+    // (v092a), 4 = v0.9.2-8ce11531 (v092b).
     uint32_t warden_shape = 0;
 
     // Optional async file-read wait tracing sites (main-image functions used
@@ -73,7 +76,8 @@ struct Sites {
     // generator spellings and the total match count must be one; failure
     // disables only that hook.  Shapes: AsyncFileReadWait 1=frame130 Waystone,
     // 2=frame20 Waystone, 3=MSVC WowClient64; AsyncFileReadWaitAll 1=old
-    // Waystone, 2=new Waystone, 3=new Wow64, 4=MSVC WowClient64.
+    // Waystone, 2=new Waystone, 3=new Wow64, 4=MSVC WowClient64,
+    // 5=MSVC WowClient64 v0.9.2-1958706b.
     bool async_wait_ok = false;
     uint8_t* async_wait = nullptr;
     uint32_t async_wait_shape = 0;

@@ -234,6 +234,29 @@ line of its own log (`dll_loader.log` / `dll_loader_64.log` /
 
 ## deep_trace (dual-arch plugin)
 
+### 0.2.0 — 2026-12-27
+
+- Added the 64-bit `WowClient64` v0.9.2 site updates:
+  - `WardenRegistration`: the literal `lea rdx; mov ecx, 0x2E6; call`
+    signature is absent on the v0.9.2 rebuilds. A fallback inside
+    `WardenClient_Initialize` (new signature) reads the three
+    `c7 45 <slot> imm32` opcode constants, evaluates `(A-B)^C` / `(A-C)^B`
+    (the random term is always zero), keeps the one `lea rdx; call` folding
+    to `0x2E6`, and still confirms the call at `+7` targets
+    `SetMessageHandler`.
+  - `WardenClient::Process`: added the v0.9.2-1958706b (`v092a`) and
+    v0.9.2-8ce11531 (`v092b`) prologue spellings (frame `0xa0`, critical
+    section `lea` at `+0x1F`, timestamp store at `+0x4C`/`+0x4D`, unlock
+    scan window `0x200`). `WardenGlobalsAdjacent` now accepts the timestamp
+    before or after the critical section within `0x1000` (equal is refused),
+    matching 8ce11531's `-0x308` order.
+  - `AsyncFileReadWaitAll`: added the v0.9.2-1958706b spelling with the
+    `cmp edi, r8d; jae` loop guard.
+- All matching rules stay fail-closed and the total match count across
+  spellings must still be one. The config/site contract is unchanged (site
+  format version stays `1`). Plugin version bumped `0.1.0` -> `0.2.0` in
+  `plugins/deep_trace/src/deep_trace_version.h`; docs updated.
+
 ### 0.1.0 — 2026-12-26
 
 - Initial versioned release of the dual-architecture `deep_trace` passive

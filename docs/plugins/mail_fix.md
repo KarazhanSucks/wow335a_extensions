@@ -332,7 +332,8 @@ immediate, dry-run result, or a `VirtualProtect`/write-verification failure.
 ## 8. Compatibility and constraints
 
 - **Targets**: 64-bit World of Warcraft 3.3.5a clients (Waystone and
-  `WowClient64`).
+  `WowClient64`); see the
+  [64-bit client targets](../../README.md#64-bit-client-targets).
 - **64-bit only**: the stock 32-bit `Wow.exe` cannot load this DLL (the x64
   loader's PE machine check refuses it, and Windows would reject it in any
   case). No 32-bit build is included in this repository.

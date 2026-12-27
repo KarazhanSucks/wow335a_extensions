@@ -290,7 +290,7 @@ Both builds are kept in sync on the tracer contract and feature set:
 | Warden `0x02E6` receiver check | handler table slot `0x02E6` | resolved registration site + receive stand-in | 64-bit extra |
 | Detour engine | 32-bit E9 engine + islands | x64 `hook64` engine + near thunks + cross-DLL mutex + chained-E9 validation | intentional difference |
 | Entry point | `ModuleInitialize()` | `ModuleInitialize(HMODULE)` | loader contract per arch |
-| Client targets | stock 32-bit 3.3.5a | Waystone and `WowClient64` | intentional difference |
+| Client targets | stock 32-bit 3.3.5a | Waystone and `WowClient64` (see the [64-bit client targets](../../README.md#64-bit-client-targets)) | intentional difference |
 
 Any change to the config contract, hook list or log contract should be applied
 to both builds and covered by the single shared version in

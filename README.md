@@ -3,6 +3,15 @@
 Source for loaders and plugins for the World of Warcraft 3.3.5a client
 (32-bit x86, and x64 where applicable).
 
+## 64-bit client targets
+
+The 64-bit clients are referenced from their public projects:
+
+- [`suprepupre/64-Releases`](https://github.com/suprepupre/64-Releases) — the
+  `WowClient64` release builds and update packages (`WowClient64.exe`).
+- [`satypardus/wowdecomp`](https://github.com/satypardus/wowdecomp) — the
+  64-bit client decompilation reference.
+
 ## Repository layout
 
 ```text

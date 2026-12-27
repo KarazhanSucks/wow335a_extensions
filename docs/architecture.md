@@ -53,7 +53,11 @@ builds (Waystone, `WowClient64`) with its own source-level definitions
 (pointer size, calling convention, PE machine, export decoration and
 sideload proxy name — `VCRUNTIME140_1.dll` rather than `version.dll`). The
 two proxies can share one client folder because Windows skips a
-wrong-architecture DLL in the application directory.
+wrong-architecture DLL in the application directory. The public targets for
+the 64-bit clients are the `WowClient64` releases at
+[`suprepupre/64-Releases`](https://github.com/suprepupre/64-Releases) and
+the decompilation reference at
+[`satypardus/wowdecomp`](https://github.com/satypardus/wowdecomp).
 
 ### Loaders
 

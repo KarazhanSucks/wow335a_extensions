@@ -326,8 +326,9 @@ The plugin writes `awesome_wotlk_64.log` beside the DLL (i.e.
 - The x64 loader calls `ModuleInitialize` on its own thread while the client
   is booting; the bridge installs its detour before the slow signature scans
   and holds an early registration until initialization finishes.
-- 64-bit clients only (`Waystone`, `WowClient64`). The stock 32-bit client is
-  served by the upstream 32-bit mod, not by this plugin.
+- 64-bit clients only (`Waystone`, `WowClient64`; see the
+  [64-bit client targets](../../README.md#64-bit-client-targets)). The stock
+  32-bit client is served by the upstream 32-bit mod, not by this plugin.
 - The bundled addons (`AwesomeCVar`, `Flash`) are upstream v38 GPLv3 files
   and are not covered by the repository's WTFPL+; see
   `plugins/awesome_wotlk/addons/LICENSE` and `CREDITS.md`.

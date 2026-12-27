@@ -168,7 +168,7 @@ Current plugins:
   [`plugins/wow_sqlite.md`](plugins/wow_sqlite.md).
 - `plugins/awesome_wotlk/` — **64-bit only** (`bin/x64/awesome_wotlk_64.dll`
   + `libSkiaSharp.dll` + `addons/AwesomeCVar`, `addons/Flash`), **under
-  development** (`0.38.0-dev`, based on upstream AwesomeWotLK v38). Lua API,
+  development** (`0.38.1-dev`, based on upstream AwesomeWotLK v38). Lua API,
   nameplate, camera/capture, voice/TTS and MSDF font extensions ported to the
   64-bit clients: a Lua bridge over the client's `Register` path, an x64
   detour/trampoline hook layer, signature- and structure-verified client

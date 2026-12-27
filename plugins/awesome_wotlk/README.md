@@ -1,6 +1,6 @@
 # awesome_wotlk — AwesomeWotLK quality-of-life and Lua API plugin (x64 / 64-bit only)
 
-> **Status: under development (pre-release, version `0.38.0-dev`).**
+> **Status: under development (pre-release, version `0.38.1-dev`).**
 > This is the 64-bit port of the 32-bit [AwesomeWotLK](https://github.com/noname08662/awesome_wotlk)
 > mod (upstream mod version **38**, tag `v38`). Features are being ported and
 > verified a group at a time; some upstream subsystems are not wired to the
@@ -15,7 +15,7 @@ This plugin brings that surface to the 64-bit clients (`Waystone`,
 
 > Full implementation reference: [`../../docs/plugins/awesome_wotlk.md`](../../docs/plugins/awesome_wotlk.md).
 > Based on [noname08662/awesome_wotlk](https://github.com/noname08662/awesome_wotlk) (GPLv3); see [`../../CREDITS.md`](../../CREDITS.md).
-> Current plugin version: **0.38.0-dev** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
+> Current plugin version: **0.38.1-dev** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
 
 ## Deliverable
 
@@ -74,7 +74,7 @@ dist/x64/
 ## Versioning
 
 The plugin version lives in [`src/awesome_wotlk_version.h`](src/awesome_wotlk_version.h):
-`0.38.0-dev` — the minor number tracks the upstream AwesomeWotLK mod version
+`0.38.1-dev` — the minor number tracks the upstream AwesomeWotLK mod version
 the port is based on (38), and the `-dev` suffix marks the still-under-
 development, pre-release state. The same header defines
 `AWESOME_WOTLK_UPSTREAM_MOD_VERSION 38`, which is written to the client's
@@ -84,7 +84,7 @@ compares against its `ACVar.MOD_VERSION = 38` (shipped in the addons above).
 The version is printed in the first line of `awesome_wotlk_64.log`:
 
 ```text
-[YYYY-MM-DD HH:MM:SS] [INFO] ---- awesome wotlk (awesome_wotlk_64.dll) v0.38.0-dev (under development; upstream mod version 38) ----
+[YYYY-MM-DD HH:MM:SS] [INFO] ---- awesome wotlk (awesome_wotlk_64.dll) v0.38.1-dev (under development; upstream mod version 38) ----
 ```
 
 Changes are recorded in [`../../CHANGELOG.md`](../../CHANGELOG.md).

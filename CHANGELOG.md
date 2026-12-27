@@ -13,6 +13,17 @@ line of its own log (`dll_loader.log` / `dll_loader_64.log` /
 
 ## awesome_wotlk (64-bit plugin)
 
+### 0.38.1-dev (under development) — 2026-12-27
+
+- Applied the immediate MSDF hardening from the upstream v38 -> v40 delta
+  audit: zero-initialise the `WIN32_MEMORY_RANGE_ENTRY` array in
+  `MSDFManager::PrefetchGlyphs` (`ranges{}`), matching upstream v39's fix so
+  no uninitialised entries are ever formed. Upstream's remaining v40 delta items are feature additions or
+  runtime seams that still need Waystone-specific re-derivation and are not
+  carried here.
+- Plugin version bumped `0.38.0-dev` -> `0.38.1-dev` (PATCH: fix with no
+  contract change); upstream mod version stays `38`.
+
 ### 0.38.0-dev (under development) — 2026-12-26
 
 - Added the 64-bit-only `awesome_wotlk` plugin (`awesome_wotlk_64.dll`),

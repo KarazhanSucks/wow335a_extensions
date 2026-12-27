@@ -6,7 +6,7 @@ upstream 32-bit project is
 [noname08662/awesome_wotlk](https://github.com/noname08662/awesome_wotlk).
 This port is based on upstream mod version **38** (tag `v38`).
 
-> **Status: under development.** Plugin version `0.38.0-dev` is a pre-release.
+> **Status: under development.** Plugin version `0.38.1-dev` is a pre-release.
 > The Lua bridge, version handshake and a growing set of feature groups work;
 > some upstream subsystems are still being translated or wired to the client.
 > The `-dev` suffix is dropped only when the port is considered complete.
@@ -18,7 +18,7 @@ for install and build quick start.
 
 | What | Value |
 | --- | --- |
-| Plugin version (`src/awesome_wotlk_version.h`) | `0.38.0-dev` |
+| Plugin version (`src/awesome_wotlk_version.h`) | `0.38.1-dev` |
 | Upstream base | AwesomeWotLK mod version 38 (tag `v38`) |
 | Upstream mod version macro | `AWESOME_WOTLK_UPSTREAM_MOD_VERSION 38` |
 | Site format version | `AWESOME_WOTLK_SITE_FORMAT_VERSION 1` |
@@ -29,7 +29,7 @@ The version is defined once in `src/awesome_wotlk_version.h` and printed in
 the first line of `awesome_wotlk_64.log`:
 
 ```text
-[YYYY-MM-DD HH:MM:SS] [INFO] ---- awesome wotlk (awesome_wotlk_64.dll) v0.38.0-dev (under development; upstream mod version 38) ----
+[YYYY-MM-DD HH:MM:SS] [INFO] ---- awesome wotlk (awesome_wotlk_64.dll) v0.38.1-dev (under development; upstream mod version 38) ----
 ```
 
 Upstream's `Entry.cpp` sets `_G.AwesomeWotlk` to the mod version; the addon
@@ -314,7 +314,7 @@ The plugin writes `awesome_wotlk_64.log` beside the DLL (i.e.
 
 ## Known limitations and development state
 
-- **Pre-release (`0.38.0-dev`).** Not all of upstream's surface is wired to
+- **Pre-release (`0.38.1-dev`).** Not all of upstream's surface is wired to
   the 64-bit client yet; the MSDF atlas/shader/D3D texture layers are linked
   and probed, with client glyph/texture hooks still being completed. The
   interact group's Lua side (`QueueInteract`, `/interact`, keybinding) is not

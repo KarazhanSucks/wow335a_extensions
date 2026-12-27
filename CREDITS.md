@@ -99,7 +99,7 @@ The `plugins/awesome_wotlk` plugin (`awesome_wotlk_64.dll`) is the 64-bit port
 of [AwesomeWotLK](https://github.com/noname08662/awesome_wotlk) (GPLv3), the
 quality-of-life and Lua API extension pack for 3.3.5a; it is based on upstream
 mod version 38 (tag `v38`). It is 64-bit only and still under development
-(version `0.38.0-dev`), with its Lua bridge, feature groups, signature-checked
+(version `0.38.1-dev`), with its Lua bridge, feature groups, signature-checked
 client bindings and MSDF font pipeline translated for the 64-bit clients
 (`Waystone`, `WowClient64`). The bundled `addons/AwesomeCVar` and
 `addons/Flash` are copied from upstream v38 and remain under GPLv3

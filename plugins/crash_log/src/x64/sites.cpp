@@ -39,6 +39,23 @@ constexpr char kMpqDigestMsvc[] =
     "00 00 45 8B F1 4D 8B E0 4C 8B FA 48 8B F9 4C 8B AD C0 01 00 00 33 C0 "
     "8B D8 49 89 45 00";
 
+// The same digest overload on the v0.9.2 rebuilds: the frame and the first
+// four argument moves are unchanged, but the stack-argument load and the
+// output store re-allocated their registers.  v0.9.2-1958706b loads the
+// output pointer into rax and saves it at [rsp+0x70], clears with ecx/ebx and
+// stores through rax; v0.9.2-8ce11531 loads it into r12, clears with
+// eax/ebx and stores through r12.
+constexpr char kMpqDigestMsvcV092a[] =
+    "40 55 53 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 A8 FE FF FF "
+    "48 81 EC 58 02 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 85 40 01 "
+    "00 00 45 8B F1 4D 8B E8 4C 8B FA 48 8B F9 48 8B 85 C0 01 00 00 "
+    "48 89 44 24 70 33 C9 8B D9 48 89 08";
+constexpr char kMpqDigestMsvcV092b[] =
+    "40 55 53 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 A8 FE FF FF "
+    "48 81 EC 58 02 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 85 40 01 "
+    "00 00 45 8B F1 4D 8B E8 4C 8B FA 48 8B F9 4C 8B A5 C0 01 00 00 33 C0 "
+    "8B D8 49 89 04 24";
+
 constexpr char kReadFile[] =
     "40 53 56 57 41 56 41 57 48 81 EC 50 01 00 00 48 8B 05 ?? ?? ?? ?? "
     "48 33 C4 48 89 84 24 30 01 00 00 48 8B D9 49 8B F9 33 C9 41 8B F0 "
@@ -52,6 +69,15 @@ constexpr char kReadFileMsvc[] =
     "40 53 55 56 57 41 56 41 57 48 81 EC 48 01 00 00 48 8B 05 ?? ?? ?? ?? "
     "48 33 C4 48 89 84 24 30 01 00 00 48 8B D9 49 8B F9 33 C9 41 8B E8 "
     "4C 8B FA E8";
+
+// v0.9.2-1958706b's SFileReadFile: no saved rbp and no r15 push (frame
+// 0x148), the requested length is in esi (41 8B F0) and the data pointer in
+// r14 (4C 8B F2).  The 8ce11531 rebuild went back to the legacy kReadFile
+// spelling (frame 0x150, r15 push) above.
+constexpr char kReadFileMsvcV092a[] =
+    "40 53 56 57 41 56 48 81 EC 48 01 00 00 48 8B 05 ?? ?? ?? ?? "
+    "48 33 C4 48 89 84 24 30 01 00 00 48 8B D9 49 8B F9 33 C9 41 8B F0 "
+    "4C 8B F2 E8";
 
 // Measured OpenEx prologues.  Old: five pushes including r13, frame 0x188.
 // New: no r13, frame 0x160.  Both begin with rbx, rbp, rsi, rdi, r12.
@@ -321,10 +347,12 @@ void Resolve(Resolution& out) {
     }
 
     // The digest overload first: the MPQ wrapper is only accepted if its
-    // first call names this exact function.  Both measured code-generator
-    // spellings are scanned; the total match count must be one.
+    // first call names this exact function.  Every measured code-generator
+    // spelling is scanned; the total match count must be one.
     std::string error;
-    const char* const digestSigs[] = {kMpqDigest, kMpqDigestMsvc};
+    const char* const digestSigs[] = {kMpqDigest, kMpqDigestMsvc,
+                                      kMpqDigestMsvcV092a,
+                                      kMpqDigestMsvcV092b};
     int digestWhich = -1;
     if (uint8_t* digest = ResolveUniqueAny(
             digestSigs, sizeof(digestSigs) / sizeof(digestSigs[0]),
@@ -445,7 +473,8 @@ void Resolve(Resolution& out) {
         Note(out, "refused: SFileOpenFile thunk: %s", error.c_str());
     }
 
-    const char* const readSigs[] = {kReadFile, kReadFileMsvc};
+    const char* const readSigs[] = {kReadFile, kReadFileMsvc,
+                                    kReadFileMsvcV092a};
     int readWhich = -1;
     if (uint8_t* read = ResolveUniqueAny(
             readSigs, sizeof(readSigs) / sizeof(readSigs[0]), "SFileReadFile",

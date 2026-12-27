@@ -7,7 +7,7 @@ exception filter chain is preserved, no packet is sent and no foreign code is
 injected.
 
 > Full implementation reference: [`../../docs/plugins/crash_log.md`](../../docs/plugins/crash_log.md).
-> Current plugin version: **0.1.0** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
+> Current plugin version: **0.2.0** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
 
 ## Deliverables
 
@@ -85,12 +85,12 @@ only for a short diagnostic run.
 
 ## Versioning
 
-Both builds share `src/crash_log_version.h` (`0.1.0`, config/site format `1`).
+Both builds share `src/crash_log_version.h` (`0.2.0`, config/site format `1`).
 The version is printed in the first line of the session log:
 
 ```text
-[+     0 ms] [t=  36] crash_log: ---- crash_log (crash_log.dll) v0.1.0 ----
-[+     0 ms] [t=  36] crash_log: ---- crash_log (crash_log_64.dll) v0.1.0 ----
+[+     0 ms] [t=  36] crash_log: ---- crash_log (crash_log.dll) v0.2.0 ----
+[+     0 ms] [t=  36] crash_log: ---- crash_log (crash_log_64.dll) v0.2.0 ----
 ```
 
 Changes are recorded in [`../../CHANGELOG.md`](../../CHANGELOG.md).
@@ -122,7 +122,8 @@ architectures in separate jobs and uploads `wow-plugin-crash-log-x86` and
   the x86 loader keeps DllMain-only plugins loaded).
 - **64-bit**: no client address is compiled in — `SFile::OpenEx`,
   `SFileReadFile` and the DBC probe are resolved by signature and checked
-  structurally; an unresolved site disables only the dependent hook. Uses a
+  structurally (including the v0.9.2 `WowClient64` digest overload and read
+  spellings); an unresolved site disables only the dependent hook. Uses a
   quiesced hook installer, an RSP return-address scan instead of an EBP chain,
   and exports `ModuleInitialize(HMODULE)` for [`loaders/x64`](../../loaders/x64/README.md).
 - Both builds resolve `MiniDumpWriteDump` from `%SystemRoot%\System32\dbghelp.dll`

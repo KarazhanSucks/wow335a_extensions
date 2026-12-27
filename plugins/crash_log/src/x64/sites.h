@@ -51,10 +51,11 @@ struct Resolved {
     // 1 = `ja rel8`, 2 = `ja rel32` in the stream-type switch.
     uint32_t readSwitch = 0;
     // 1 = the legacy (Waystone / Wow64) digest prologue, 2 = the MSVC
-    // (WowClient64) digest prologue.  Evidence for the log, never a hook.
+    // (WowClient64, including the v0.9.2 rebuilds) digest prologue.  Evidence
+    // for the log, never a hook.
     uint32_t digestLayout = 0;
     // 1 = the legacy (Waystone / Wow64) read function layout, 2 = the MSVC
-    // (WowClient64) layout.
+    // (WowClient64, including the v0.9.2 rebuilds) layout.
     uint32_t readLayout = 0;
 
     // Evidence that the two DBC hooks are on the loader's actual path: a WDBC

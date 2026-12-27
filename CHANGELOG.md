@@ -148,6 +148,23 @@ line of its own log (`dll_loader.log` / `dll_loader_64.log` /
 
 ## crash_log (dual-arch plugin)
 
+### 0.2.0 — 2026-12-27
+
+- Added the 64-bit `WowClient64` v0.9.2 site spellings:
+  - `MpqDigestMsvcV092a` (v0.9.2-1958706b: output pointer loaded into `rax`
+    and saved at `[rsp+0x70]`, cleared with `ecx`/`ebx`) and
+    `MpqDigestMsvcV092b` (v0.9.2-8ce11531: output pointer loaded into `r12`,
+    cleared with `eax`/`ebx`) added to the digest overload signature set.
+  - `ReadFileMsvcV092a` (v0.9.2-1958706b: no saved `rbp`/`r15` push, frame
+    `0x148`, length in `esi`, data pointer in `r14`; the 8ce11531 rebuild
+    matches the legacy `ReadFile` spelling) added to the `SFileReadFile`
+    signature set.
+- The total-match-still-one rule and the structural checks are unchanged;
+  either change supports the v0.9.2 clients without changing the config or
+  site contract (site format version stays `1`).
+- Plugin version bumped `0.1.0` -> `0.2.0` in
+  `plugins/crash_log/src/crash_log_version.h`; docs updated.
+
 ### 0.1.0 — 2026-12-26
 
 - Initial versioned release of the dual-architecture `crash_log` plugin,

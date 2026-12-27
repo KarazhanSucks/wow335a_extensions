@@ -204,8 +204,8 @@ structurally verifies each site in the main module's `.text`:
 | Site | How it is found | Structural check |
 |---|---|---|
 | `SFile::OpenEx` | derived from the unique public `SFileOpenFile` thunk's tail `E9` | prologue matches one of two measured shapes and the function calls the verified MPQ open site |
-| `Mopaq::SFileOpenFileEx` wrapper + digest overload | signatures with Waystone and MSVC spellings | wrapper's first call names the digest overload; wrapper ends `add rsp,0x58; ret`; digest layout recorded |
-| `SFileReadFile` read dispatch | unique signature with Waystone and MSVC spellings | stream-type switch `0..5` present (`ja rel8` or `ja rel32`) |
+| `Mopaq::SFileOpenFileEx` wrapper + digest overload | signatures with Waystone, MSVC and v0.9.2 MSVC spellings | wrapper's first call names the digest overload; wrapper ends `add rsp,0x58; ret`; digest layout recorded |
+| `SFileReadFile` read dispatch | unique signature with Waystone, MSVC and v0.9.2 MSVC spellings | stream-type switch `0..5` present (`ja rel8` or `ja rel32`) |
 | DBC loader probe | WDBC magic compare | preceded by calls to both verified `OpenEx` and `SFileReadFile` sites |
 | `CreateFileA` / `CreateFileW` | kernel32/kernelbase export, forwarders followed | first five bytes decode as whole instructions; inline hook or IAT fallback |
 
@@ -286,13 +286,13 @@ applied to both and covered by `src/crash_log_version.h`.
 ## 8. Versioning
 
 `src/crash_log_version.h` defines the shared plugin version
-(`CRASH_LOG_VERSION_*`, currently `0.1.0`) and the config/site contract
+(`CRASH_LOG_VERSION_*`, currently `0.2.0`) and the config/site contract
 version (`CRASH_LOG_SITE_FORMAT_VERSION`, currently `1`). The banner is the
 first line of the session log in both builds:
 
 ```text
-[+     0 ms] [t=  36] crash_log: ---- crash_log (crash_log.dll) v0.1.0 ----
-[+     0 ms] [t=  36] crash_log: ---- crash_log (crash_log_64.dll) v0.1.0 ----
+[+     0 ms] [t=  36] crash_log: ---- crash_log (crash_log.dll) v0.2.0 ----
+[+     0 ms] [t=  36] crash_log: ---- crash_log (crash_log_64.dll) v0.2.0 ----
 ```
 
 Versions and changes are recorded in [`CHANGELOG.md`](../../CHANGELOG.md);

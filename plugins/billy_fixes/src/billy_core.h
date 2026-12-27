@@ -54,19 +54,23 @@ enum class Kind : uint8_t {
     // bytes before the m_period store that anchors it), and the target may
     // live in another section from the signature.
     Rip,
-    // The signature is a unique anchor function, and the patch site is the
-    // one E8 call in the section whose rel32 lands on it.  `offset`, `end`,
-    // `bias` and `expected` beyond the E8 are unused.  Zero callers is a
-    // no-match: an image already carrying the NOPs has no call left to find,
-    // and this engine will not guess where it used to be.
+    // The signature is an anchor function, and the patch site is the one E8
+    // call in the section whose rel32 lands on it.  `offset`, `end`, `bias`
+    // and `expected` beyond the E8 are unused.  If the signature matches more
+    // than once (an uncalled copy of the same skeleton), exactly one hit must
+    // have exactly one E8 caller.  Zero callers is a no-match: an image
+    // already carrying the NOPs has no call left to find, and this engine
+    // will not guess where it used to be.
     Caller,
     // The signature is a value-free wrapper whose `offset`/`end` name one
     // E8 call; the called function is the callee.  The `callee=<window>:<hex>`
-    // check names a pattern that must match exactly once in the first
-    // `window` bytes of that callee, and the patch target is that locator
-    // match plus `bias`.  The wrapper itself may match more than once (a
-    // template shared by several instantiations); exactly one wrapper whose
-    // callee carries the locator must pass, and two are ambiguous.
+    // check names a pattern -- or several '|'-separated alternatives, one per
+    // measured code-generator spelling -- of which exactly one must match
+    // exactly once in the first `window` bytes of that callee, and the patch
+    // target is that locator match plus `bias`.  The wrapper itself may match
+    // more than once (a template shared by several instantiations); exactly
+    // one wrapper whose callee carries the locator must pass, and two are
+    // ambiguous.
     Callee,
 };
 
@@ -95,8 +99,9 @@ struct WriteSpec {
     //   lea=     the seven-byte RIP-relative LEA at match+offset must resolve
     //            to the anchor's address (used to tell two same-shape guards
     //            apart by the string literal they load);
-    //   callee=  Kind::Callee only: the locator, searched only in the first
-    //            <window> bytes of the called function;
+    //   callee=  Kind::Callee only: the locator (or '|'-separated alternative
+    //            locators), searched only in the first <window> bytes of the
+    //            called function;
     //   float=   Inline only: the RIP-relative movss at match+offset must load
     //            <value> from whichever section the displacement reaches.  Two
     //            callbacks built from one skeleton differ only in the constant

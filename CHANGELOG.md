@@ -284,6 +284,23 @@ line of its own log (`dll_loader.log` / `dll_loader_64.log` /
 
 ## billy_fixes (x64 plugin)
 
+### 0.2.0 — 2026-12-27
+
+- Added the `WowClient64` v0.9.2 resolution fixes:
+  - `callee=` checks now accept `|`-separated alternative locators and the
+    ItemCache timeout locator uses all three measured spellings (Waystone/
+    v0.9.1 `call rel32; add eax, imm32`, v0.9.2-1958706b `js rel32; add eax,
+    imm32` and v0.9.2-8ce11531 `js rel32; lea eax,[rcx+imm32]`) with the
+    window widened to `0x100`. A callee carries the locator when exactly one
+    alternative matches it once.
+  - `Caller` writes now handle an anchor signature that matches more than
+    once (the v0.9.2-8ce11531 ForceReaction skeleton has an uncalled copy):
+    exactly one anchor hit with exactly one `E8` caller is selected; zero
+    called hits is absent, several called hits or callers is ambiguous.
+- The site table and engine grammar stay backwards compatible (site format
+  version stays `1`). Plugin version bumped `0.1.0` -> `0.2.0` in
+  `plugins/billy_fixes/src/billy_fixes_version.h`; docs updated.
+
 ### 0.1.0 — 2026-12-26
 
 - Initial versioned release of the 64-bit-only `billy_fixes` plugin

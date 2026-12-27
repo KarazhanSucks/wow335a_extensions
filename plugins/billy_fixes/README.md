@@ -7,7 +7,7 @@ once at load; every fix has its own switch in the config file.
 > Full implementation reference: [`../../docs/plugins/billy_fixes.md`](../../docs/plugins/billy_fixes.md).
 > Loosely based on the Billy Hoyle default patch selection in
 > St0nys-AIO-WoW-EXE-Patcher; see [`../../CREDITS.md`](../../CREDITS.md).
-> Current plugin version: **0.1.0** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
+> Current plugin version: **0.2.0** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
 
 ## Deliverable
 
@@ -102,11 +102,11 @@ present but ambiguous or wrong site still fails the whole fix.
 
 ## Versioning
 
-The plugin version is defined in `src/billy_fixes_version.h` (`0.1.0`, site
+The plugin version is defined in `src/billy_fixes_version.h` (`0.2.0`, site
 format `1`) and printed in the first line of `billy_fixes_64.log`:
 
 ```text
-[YYYY-MM-DD HH:MM:SS] [INFO] ---- billy fixes (billy_fixes_64.dll) v0.1.0 ----
+[YYYY-MM-DD HH:MM:SS] [INFO] ---- billy fixes (billy_fixes_64.dll) v0.2.0 ----
 ```
 
 Changes are recorded in [`../../CHANGELOG.md`](../../CHANGELOG.md).

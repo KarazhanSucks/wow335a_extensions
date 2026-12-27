@@ -465,6 +465,49 @@ CandidateResult ResolveCandidate(const WriteSpec& spec, const Module& module,
                 return result;
             }
             result.hits = passed;
+        } else if (spec.kind == Kind::Caller) {
+            // An anchor skeleton may be shared by a copy that no call site
+            // targets (seen on v0.9.2-8ce11531's ForceReaction).  Select the
+            // one anchor hit with E8 callers; one hit with one caller passes,
+            // two called hits or several callers are ambiguous.
+            std::vector<size_t> withCallers;
+            size_t totalCallers = 0;
+            for (const size_t candidate : result.hits) {
+                size_t calls = 0;
+                const uintptr_t anchor =
+                    reinterpret_cast<uintptr_t>(region.base) + candidate;
+                for (size_t i = 0; i + 5 <= region.size; ++i) {
+                    if (region.base[i] != 0xE8) {
+                        continue;
+                    }
+                    const int32_t rel = ReadI32(region.base + i + 1);
+                    const uintptr_t destination =
+                        reinterpret_cast<uintptr_t>(region.base) + i + 5 +
+                        static_cast<intptr_t>(rel);
+                    if (destination == anchor) {
+                        ++calls;
+                    }
+                }
+                if (calls > 0) {
+                    withCallers.push_back(candidate);
+                    totalCallers += calls;
+                }
+            }
+            if (withCallers.empty()) {
+                result.status = CandidateStatus::Absent;
+                result.why = "no call to any anchor match remains";
+                return result;
+            }
+            if (withCallers.size() != 1 || totalCallers != 1) {
+                result.status = CandidateStatus::Ambiguous;
+                result.why =
+                    "matched " + std::to_string(result.hits.size()) +
+                    " times and " + std::to_string(withCallers.size()) +
+                    " have callers (" + std::to_string(totalCallers) +
+                    " calls), not exactly one caller for one match";
+                return result;
+            }
+            result.hits = withCallers;
         } else if (spec.kind != Kind::Callee) {
             result.status = CandidateStatus::Ambiguous;
             result.why = "matched " + std::to_string(result.hits.size()) +
@@ -597,11 +640,36 @@ CandidateResult ResolveCandidate(const WriteSpec& spec, const Module& module,
             result.why = "the callee= window is not a positive number";
             return result;
         }
-        pattern::Signature locator;
-        if (!pattern::Compile(check.substr(colon + 1).c_str(), locator)) {
-            result.status = CandidateStatus::InternalError;
-            result.why = "the callee= locator does not compile";
-            return result;
+        // The locator text after the colon may hold '|'-separated alternative
+        // patterns (the ItemCache timeout function has three measured
+        // spellings); a callee carries the locator when exactly one
+        // alternative matches it once.
+        std::vector<pattern::Signature> locators;
+        {
+            const std::string text = check.substr(colon + 1);
+            size_t start = 0;
+            while (true) {
+                const size_t bar = text.find('|', start);
+                const std::string part = text.substr(
+                    start, bar == std::string::npos ? std::string::npos
+                                                    : bar - start);
+                if (part.empty()) {
+                    result.status = CandidateStatus::InternalError;
+                    result.why = "a callee= locator alternative is empty";
+                    return result;
+                }
+                pattern::Signature parsed;
+                if (!pattern::Compile(part.c_str(), parsed)) {
+                    result.status = CandidateStatus::InternalError;
+                    result.why = "the callee= locator does not compile";
+                    return result;
+                }
+                locators.push_back(parsed);
+                if (bar == std::string::npos) {
+                    break;
+                }
+                start = bar + 1;
+            }
         }
 
         // Every wrapper whose named call lands in the target section gets a
@@ -645,8 +713,17 @@ CandidateResult ResolveCandidate(const WriteSpec& spec, const Module& module,
             const size_t windowBytes =
                 std::min(static_cast<size_t>(window),
                          callee.region->size - callee.offset);
-            const std::vector<size_t> found = pattern::Scan(
-                callee.region->base + callee.offset, windowBytes, locator);
+            std::vector<size_t> found;
+            for (const pattern::Signature& locator : locators) {
+                for (const size_t hit : pattern::Scan(
+                         callee.region->base + callee.offset, windowBytes,
+                         locator)) {
+                    if (std::find(found.begin(), found.end(), hit) ==
+                        found.end()) {
+                        found.push_back(hit);
+                    }
+                }
+            }
             if (found.size() > 1) {
                 locatorTwice = true;
                 continue;

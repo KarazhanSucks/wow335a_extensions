@@ -47,20 +47,36 @@ BILLY_WRITE(Naked, "naked check", Text, Text, "75 05 48 83 C4 28 C3 ?? ?? ?? ?? 
 
 // --- forced reaction -------------------------------------------------------
 // The anchor is the reaction setter; the client calls it from exactly one
-// place, and replacing that call with NOPs removes the forced emote.
+// place, and replacing that call with NOPs removes the forced emote.  Two
+// anchor spellings exist: the waystone / v0.9.2-8ce11531 tail-jump wrapper
+// below, and (on the other 47 WowClient64 releases: the five old v0.9.1
+// builds and the 42 recompiled ones) the full CGReputationInfo::LeaveWorld
+// body.  Both have exactly one E8 caller inside CGGameUI::LeaveWorld.
 BILLY_WRITE(ForceReaction, "reaction call", Text, Text, "33 D2 C7 05 ?? ?? ?? ?? 00 00 00 00 48 8D 0D ?? ?? ?? ?? E9 ?? ?? ?? ?? CC CC CC CC", Caller, 0, 0, 0, "E8 ?? ?? ?? ??", "90 90 90 90 90", "", 0)
+BILLY_WRITE(ForceReaction, "reaction call", Text, Text, "40 57 48 83 EC 20 33 FF 48 8D 0D ?? ?? ?? ?? 89 3D ?? ?? ?? ?? 89 3D ?? ?? ?? ?? E8 ?? ?? ?? ??", Caller, 0, 0, 0, "E8 ?? ?? ?? ??", "90 90 90 90 90", "", 0)
 
 // --- dead chat -------------------------------------------------------------
 // test al, al / je +0x29 after the chat-state query; unconditional takes the
-// dead-state branch whether or not the query says dead.
+// dead-state branch whether or not the query says dead.  The WowClient64
+// releases (all 53) keep the same guard in Script_SendChatMessage with the
+// query called through r12/r14 and a `74 28` skip to `mov eax,[rsp+0x70]`;
+// the branch byte is wildcarded so a second pass still sees the site.
 BILLY_WRITE(DeadChat, "chat guard", Text, Text, "49 8B 07 49 8B CF FF 90 50 02 00 00 84 C0 ?? 29 48 63 44 24 70 83 F8 33 77 10", Inline, 0x0E, 0, 0, "74", "EB", "", 0)
+BILLY_WRITE(DeadChat, "chat guard", Text, Text, "FF 90 50 02 00 00 84 C0 ?? 28 8B 44 24 70 83 F8 33 77 10 48 B9 BC 00 02 01 80 31 08 00", Inline, 8, 0, 0, "74", "EB", "", 0)
 
 // --- max chars -------------------------------------------------------------
-// Both families compare the typed length against 0x0A; 0xFF is the byte-wide
-// maximum.  The compare sits just past the signature, so it pins the
-// surrounding call and stack frame rather than the immediate itself.
+// Both Waystone families compare the typed length against 0x0A; 0xFF is the
+// byte-wide maximum.  The compare sits just past the signature, so it pins
+// the surrounding call and stack frame rather than the immediate itself.
+// The WowClient64 releases (all 53) keep the 0x0A bound in
+// RealmConnection::HandleCharEnum as `cmp r8b,0x0A; cmovbe r32d,eax` with the
+// count pre-zeroed, in three register spellings (5 / 42 / 6 releases); the
+// immediate is wildcarded so a second pass still sees the site.
 BILLY_WRITE(MaxChars, "length compare", Text, Text, "48 8D 94 24 80 00 00 00 48 8B CB E8 ?? ?? ?? ?? 80 BC 24 80 00 00 00 ?? 89 7C 24 30 76 10", Inline, 0x17, 0, 0, "0A", "FF", "", 0)
 BILLY_WRITE(MaxChars, "length compare", Text, Text, "48 8D 94 24 80 00 00 00 48 8B CB E8 ?? ?? ?? ?? 89 ?? 24 30 0F B6 84 24 80 00 00 00 3C ?? 76 11 32 C0 88 84 24 80 00 00 00 C7 44 24 30 01 00 00 00", Inline, 0x1D, 0, 0, "0A", "FF", "", 0)
+BILLY_WRITE(MaxChars, "length compare", Text, Text, "40 80 FF ?? 44 0F 46 E8 4C", Inline, 3, 0, 0, "0A", "FF", "", 0)
+BILLY_WRITE(MaxChars, "length compare", Text, Text, "41 80 FD ?? 44 0F 46 E0 4D", Inline, 3, 0, 0, "0A", "FF", "", 0)
+BILLY_WRITE(MaxChars, "length compare", Text, Text, "40 80 FD ?? 44 0F 46 F0 44", Inline, 3, 0, 0, "0A", "FF", "", 0)
 
 // --- no transparency -------------------------------------------------------
 // The opaque path jumps over the transparency block; replacing its first
@@ -86,19 +102,36 @@ BILLY_WRITE(LocalData, "locale", Text, Text, "E8 ?? ?? ?? ?? 33 C9 E8 ?? ?? ?? ?
 BILLY_WRITE(BlueMoon, "moon colour", Text, Data, "48 8D 15 ?? ?? ?? ?? C7 05 ?? ?? ?? ?? 00 00 E0 3F 48 8D 0D ?? ?? ?? ?? C7 05 ?? ?? ?? ?? 00 00 80 3F E8 ?? ?? ?? ?? 48 8D 0D ?? ?? ?? ?? C7 05 ?? ?? ?? ?? 00 00 80 3F C7 05 ?? ?? ?? ?? 9A 99 D9 3F", Rip, 58, 66, -20, "00 00 00 00", "FF FF FF FF", "", 0)
 
 // --- cast bars -------------------------------------------------------------
-// The second call in this block is StopNamePlateSpellbar; removing it keeps
-// the last target's cast bar instead of clearing it on every target change.
+// The second call in the Waystone block is StopNamePlateSpellbar; removing
+// it keeps the last target's cast bar instead of clearing it on every target
+// change.  The WowClient64 releases (all 53) keep the same two calls inside
+// CGGameUI::ClearTarget but insert a global guard and two bag-UI checks
+// before StopNamePlateSpellbar; the block is unique and the trailing E8 at
+// match+0x45 is that call.  Both signatures contain the call bytes, so a
+// second pass reports no match (a refusal to write).
 BILLY_WRITE(CastBars, "spellbar clear call", Text, Text, "BA 00 10 00 00 48 8B CB E8 ?? ?? ?? ?? 48 8B CB E8 ?? ?? ?? ??", Inline, 16, 0, 0, "E8 ?? ?? ?? ??", "90 90 90 90 90", "call=StopNamePlateSpellbar", 0)
+BILLY_WRITE(CastBars, "spellbar clear call", Text, Text, "BA 00 10 00 00 48 8B CB E8 ?? ?? ?? ?? 48 8B 05 ?? ?? ?? ?? 48 85 C0 75 11 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 85 C0 74 18 83 78 54 00 74 12 83 BB 68 12 00 00 00 75 11 83 BB 80 12 00 00 00 75 08 48 8B CB E8 ?? ?? ?? ??", Inline, 0x45, 0, 0, "E8 ?? ?? ?? ??", "90 90 90 90 90", "call=StopNamePlateSpellbar", 0)
 
 // --- glue ------------------------------------------------------------------
 // The folder guard loads the Interface\FrameXML literal and branches on the
-// exists call; EB keeps the GlueXML fallback.  The signature-check halves are
-// compiled out on five images, so A (two images) and B (the self-compiled
-// build) are optional family candidates of one logical write.  Both negate a
-// failed check (`neg eax`) into 0 (`xor eax, eax`) so the guard passes.
-BILLY_WRITE(Glue, "folder check", Text, Text, "48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 85 C0 74 42 4C 8D 0D ?? ?? ?? ?? BA 04 01 00 00", Inline, 14, 0, 0, "74 42", "EB 42", "lea=0:InterfaceFrameXML", 0)
+// exists call; EB keeps the GlueXML fallback.  The guard exists on the
+// Waystone images only: the WowClient64 releases no longer carry
+// DeleteInterfaceFiles (the Interface\FrameXML and Interface\GlueXML
+// literals are gone), so the write is optional here and skipped there.
+// The signature-check halves are compiled out on five Waystone images, so A
+// (two images) and B (the self-compiled build) are optional family
+// candidates of one logical write.  Both negate a failed check (`neg eax`)
+// into 0 (`xor eax, eax`) so the guard passes.  The WowClient64 releases
+// (all 53) keep FrameXML_CheckSignature and still return 2 on a mismatch:
+// the eleven first-gen releases (five old v0.9.1 plus six v0.9.2) share the
+// memcmp-then-`neg eax` shape and the 42 recompiled releases compare with
+// bswap and negate on the mismatch path only; W1 and W2 target those `neg`s
+// (the patched bytes are wildcarded in W1 so a second pass still sees it).
+BILLY_WRITE(Glue, "folder check", Text, Text, "48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 85 C0 74 42 4C 8D 0D ?? ?? ?? ?? BA 04 01 00 00", Inline, 14, 0, 0, "74 42", "EB 42", "lea=0:InterfaceFrameXML", 1)
 BILLY_WRITE(Glue, "signature check", Text, Text, "4C 8D 05 ?? ?? ?? ?? 4C 8B F2 48 8B E9 48 8D 4C 24 60 BA 04 01 00 00 E8 ?? ?? ?? ??", Inline, 0xEC, 0, 0, "F7 D8", "31 C0", "lea=0:GlueSignature", 1)
 BILLY_WRITE(Glue, "signature check", Text, Text, "4C 8D 05 ?? ?? ?? ?? 4C 8B E9 BA 04 01 00 00 48 8D 4D D0 E8 ?? ?? ?? ??", Inline, 0x1E4, 0, 0, "F7 D8", "31 C0", "lea=0:GlueSignature", 1)
+BILLY_WRITE(Glue, "signature check", Text, Text, "48 8D 4C 24 60 49 8B D7 E8 ?? ?? ?? ?? ?? ?? 1B C0 83 C0 03 EB 0F 48 8B 4C 24 50", Inline, 0x0D, 0, 0, "F7 D8", "31 C0", "", 1)
+BILLY_WRITE(Glue, "signature check", Text, Text, "0F 28 B4 24 E0 01 00 00 1B C0 83 C8 01", Inline, 0x0D, 0, 0, "F7 D8", "31 C0", "", 1)
 
 // --- farclip ---------------------------------------------------------------
 // Two data constants in the new generation (791.667 for the map check,
@@ -124,12 +157,19 @@ BILLY_WRITE(Horizon, "scale cap", Text, Text, "48 83 EC ?? 49 8B C8 E8 ?? ?? ?? 
 // New generation: the same callback skeleton as the horizon family.  The
 // patch replaces the 0.5 load with movaps xmm0, xmm1 and jumps to the setter
 // call, so the raw value passes and both bounds go.
+// WowClient64 (all 53 releases): the callback applies the 0.5 floor with
+// `movss xmm1,[0.5]; maxss xmm1,xmm0; movaps xmm0,xmm1` and has no 1.5
+// ceiling (the upper bound is already carried by the exe).  Replacing the
+// maxss with movaps passes the raw value, the same pass-through the Waystone
+// unlock produces; the patched bytes are wildcarded so a second pass still
+// sees the site.
 // Old generation: a different spelling that converts the value to a percent.
 // Values above 1.5 skip the percent path for an integer parse, and the
 // percent is clamped to [50, 150].  The first write NOPs the branch back onto
 // the percent path; the second NOPs the whole clamp block.  Both old-generation
 // writes are optional: the other generation simply does not carry them.
 BILLY_WRITE(EnvDetail, "unlock", Text, Text, "48 83 EC ?? 49 8B C8 E8 ?? ?? ?? ?? 0F 28 C8 ?? ?? ?? ?? ?? ?? ?? ?? 0F 2F C1 77 ??", Inline, 0x0F, 0, 0, "F3 0F 10 05 ?? ?? ?? ??", "0F 28 C1 EB 14 90 90 90", "float=0x0F:0.5", 1)
+BILLY_WRITE(EnvDetail, "unlock", Text, Text, "48 83 EC 28 49 8B C8 E8 ?? ?? ?? ?? F3 0F 10 0D ?? ?? ?? ?? ?? ?? ?? ?? 0F 28 C1 E8 ?? ?? ?? ?? B0 01 48 83 C4 28 C3", Inline, 0x14, 0, 0, "F3 0F 5F C8", "0F 28 C8", "float=0x0C:0.5", 1)
 BILLY_WRITE(EnvDetail, "raw value", Text, Text, "40 53 48 83 EC 20 49 8B C8 49 8B D8 E8 ?? ?? ?? ?? F3 0F 10 0D ?? ?? ?? ?? 0F 2F C8 ?? ??", Inline, 0x1C, 0, 0, "72 16", "90 90", "float=0x11:1.5", 1)
 BILLY_WRITE(EnvDetail, "clamp removal", Text, Text, "48 8B CB E8 ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? 66 0F 6E C0 0F 5B C0 F3 0F 59 05 ?? ?? ?? ?? E8", Inline, 8, 0, 0, "83 F8 32 7D 07 B8 32 00 00 00 EB 0A B9 96 00 00 00 3B C1 0F 4F C1", "90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90", "", 1)
 

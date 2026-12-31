@@ -131,8 +131,8 @@ Everything lives in `src/billy_fixes_version.h`:
 
 | Macro | Meaning |
 |---|---|
-| `BILLY_FIXES_VERSION_MAJOR` / `MINOR` / `PATCH` | Semantic version of the plugin (currently `0.3.0`). |
-| `BILLY_FIXES_VERSION_STRING` | `"0.3.0"` — the same version as a string. |
+| `BILLY_FIXES_VERSION_MAJOR` / `MINOR` / `PATCH` | Semantic version of the plugin (currently `0.4.0`). |
+| `BILLY_FIXES_VERSION_STRING` | `"0.4.0"` — the same version as a string. |
 | `BILLY_FIXES_SITE_FORMAT_VERSION` | Version of the site/model contract (currently `1`): the fix/write/anchor tables, the write kinds and structural checks, and the ini sections/keys. |
 
 What the version follows (semantic versioning):
@@ -153,7 +153,7 @@ Where the version shows up:
 - The first line of every `billy_fixes_64.log`:
 
   ```text
-  [YYYY-MM-DD HH:MM:SS] [INFO] ---- billy fixes (billy_fixes_64.dll) v0.3.0 ----
+  [YYYY-MM-DD HH:MM:SS] [INFO] ---- billy fixes (billy_fixes_64.dll) v0.4.0 ----
   ```
 
 - `CHANGELOG.md` at the repository root holds one entry per plugin version
@@ -186,19 +186,20 @@ state (`1` = on), and a one-line summary.
 | 33 | `AreaTrigger` | 1 | The area-trigger poll interval `mov ecx, 0x64` becomes `0x32`: 100 ms becomes 50 ms. |
 | 37 | `GhostAttack` | 1 | The branch after the target lookup becomes unconditional, so a stored swing is discarded instead of replayed at an NPC that has evaded: no ghost attack. |
 | 38 | `Naked` | 1 | `IsXRayVisionActive` returns 0 instead of reading the aura byte; other units are drawn with equipment. |
-| 39 | `ForceReaction` | 1 | The one call to `CGReputationInfo::LeaveWorld` is replaced with five NOPs: force reaction survives `/reload`. |
-| 41 | `DeadChat` | 1 | The dead-state chat guard after `IsDeadOrGhost` becomes unconditional, so slash commands work while dead. |
-| 46 | `MaxChars` | 1 | The character-per-realm compare `0x0A` becomes `0xFF`: 10 becomes 255. The server must allow it. |
+| 39 | `ForceReaction` | 1 | The one call to `CGReputationInfo::LeaveWorld` is replaced with five NOPs: force reaction survives `/reload`. Two anchor spellings: the tail-jump wrapper (Waystone / v0.9.2-8ce11531) and the full `CGReputationInfo::LeaveWorld` body on the other `WowClient64` releases; in both the site is the single `E8` caller inside `CGGameUI::LeaveWorld`. |
+| 41 | `DeadChat` | 1 | The dead-state chat guard after `IsDeadOrGhost` becomes unconditional, so slash commands work while dead. A second signature covers the `WowClient64` guard in `Script_SendChatMessage` (query called through r12/r14, branch byte wildcarded). |
+| 46 | `MaxChars` | 1 | The character-per-realm compare `0x0A` becomes `0xFF`: 10 becomes 255. The server must allow it. Three `cmp r8b,0x0A; cmovbe` register spellings cover the `WowClient64` `RealmConnection::HandleCharEnum` site (the immediate is wildcarded). |
 | 55 | `FarClip` | 3 | New generation: the two clamped limits 791.667 and 1583.333 both become 10000. Old generation: the `727` limit becomes 10000, and two branches are forced onto that limit's path so the shared `2500` constant is never retargeted. The `183.333` minimum is untouched. |
 | 56 | `Horizon` | 1 | The `horizonFarclipScale` callback's 6.0 cap is doubled twice at the clamp, so the maximum becomes 12. The minimum stays 3. |
-| 57 | `EnvDetail` | 3 | New generation: the 0.5 load is replaced with a pass-through to the setter, removing both bounds. Old generation: a branch is NOPed and the whole 22-byte `[50, 150]` percent clamp is NOPed, so the raw value passes. |
+| 57 | `EnvDetail` | 3 | New generation: the 0.5 load is replaced with a pass-through to the setter, removing both bounds. Old generation: a branch is NOPed and the whole 22-byte `[50, 150]` percent clamp is NOPed, so the raw value passes. A third, optional spelling covers the `WowClient64` unlock (`movss`/`maxss` 0.5 floor becomes `movaps`; the 1.5 ceiling is already absent from those exes). |
 | 58 | `GroundDist` | 2 | The ground-effect distance cap 140.0 becomes 3166.667. On the old generation, a branch is forced onto its own 140 slot first, so the shared 500.0 load is never touched. |
 | 63 | `BlueMoon` | 1 | A `DNPlanet` colour field 0x14 bytes before the anchored store is set to `-1`, restoring the blue moon. |
 | 64 | `NoTransparency` | 1 | The first instruction of the opaque path becomes a jump over the transparency block, so the player character does not fade when the camera is close. |
-| 19 | `Glue` | 2 | The folder guard keeps the `GlueXML` fallback instead of renaming local folders, and the signature check reports valid where that half exists. One of the two writes is optional. |
-| 72 | `CastBars` | 1 | The `StopNamePlateSpellbar` call is replaced with five NOPs, so the last target's nameplate cast bar survives a target change. |
+| 19 | `Glue` | 2 | The folder guard keeps the `GlueXML` fallback instead of renaming local folders, and the signature check reports valid where that half exists. Both writes are optional: the folder guard exists on Waystone images only (the `WowClient64` releases dropped `DeleteInterfaceFiles`), and the signature check has two `WowClient64` spellings — first generation `memcmp` + `neg eax` and the recompiled bswap form that negates on the mismatch path only. |
+| 72 | `CastBars` | 1 | The `StopNamePlateSpellbar` call is replaced with five NOPs, so the last target's nameplate cast bar survives a target change. A second signature covers the `WowClient64` `CGGameUI::ClearTarget` block with the extra global/bag-UI guards; its trailing `E8` at match `+0x45` is checked with `call=StopNamePlateSpellbar`. |
 
-Writes marked optional are the two-generation halves: a build either carries
+Writes marked optional are the two-generation halves and build-dependent
+halves (Glue's folder guard, EnvDetail's unlock group): a build either carries
 a write or legitimately does not. Absence is expected and skipped; a present
 but ambiguous or wrong site still fails the fix hard.
 
@@ -228,10 +229,16 @@ section table and compares the four bytes there, not an address.
 
 ### Generation families and shared constants
 
-A fix may carry two candidate signatures for one logical write (`Naked`,
+A fix may carry several candidate signatures for one logical write (`Naked`,
 `MaxChars`, `GroundDist`, `FarClip`, `EnvDetail`) or optional half-writes
 (`Glue`, the old-generation `FarClip` branches, `EnvDetail`). A build carries
-only its generation's halves.
+only its generation's halves. The `WowClient64` releases add a second spelling
+to six writes, each matched once per applicable release and zero times
+elsewhere: `ForceReaction`, `DeadChat`, `MaxChars`, `CastBars`, `Glue` and
+`EnvDetail`. Three fixes are already carried by those exes (`MpqNames`,
+`FarClip`, `GroundDist`); their signatures or expected bytes do not match
+there, so the fixes refuse instead of overwriting the newer value, and
+`NoTransparency` is absent from those images, so that fix fails closed.
 
 A constant in `.rdata` can have several callers. A write retargets a constant
 only where the semantic target is single-use, and otherwise changes a branch
@@ -335,7 +342,7 @@ the file is reopened per line so a crash cannot lose buffered output.
 Typical log lines:
 
 ```text
-[2026-12-26 10:25:00] [INFO] ---- billy fixes (billy_fixes_64.dll) v0.3.0 ----
+[2026-12-26 10:25:00] [INFO] ---- billy fixes (billy_fixes_64.dll) v0.4.0 ----
 [2026-12-26 10:25:00] [INFO] [billy_fixes] Enabled=1 DryRun=0, 17 of 17 fixes on (C:\Games\Waystone\billy_fixes_64.ini)
 [2026-12-26 10:25:00] [INFO] host .text at 00007FF7A0100000 (..., RVA 0x1000), .rdata at ..., .data at ...
 [2026-12-26 10:25:00] [INFO] [ItemCache] refresh delay at .text RVA 0x...: 30 75 00 00 -> 00 00 00 00
@@ -352,9 +359,15 @@ ambiguous match (candidate counts/RVAs), unexpected bytes, failed call/landing
 
 ## 8. Compatibility and constraints
 
-- **Targets**: 64-bit World of Warcraft 3.3.5a Waystone client builds
-  (`Waystone.exe` / `Wow64.exe`); see the
-  [64-bit client targets](../../README.md#64-bit-client-targets).
+- **Targets**: 64-bit World of Warcraft 3.3.5a client builds: Waystone
+  (`Waystone.exe` / `Wow64.exe`) and the `WowClient64` releases; see the
+  [64-bit client targets](../../README.md#64-bit-client-targets). On the
+  `WowClient64` releases the table resolves twelve fixes (ItemCache,
+  AreaTrigger, GhostAttack, Naked, ForceReaction, DeadChat, MaxChars,
+  LocalData, BlueMoon, CastBars, Glue's signature check and EnvDetail),
+  `MpqNames`, `FarClip` and `GroundDist` are already carried by the exe, and
+  `NoTransparency` is absent there (the Waystone `SetMaxAlpha` transparency
+  block does not exist in that implementation), so that fix fails closed.
 - **64-bit only**: the stock 32-bit `Wow.exe` cannot load this DLL (the x64
   loader's PE machine check refuses it, and Windows would reject it in any
   case). No 32-bit build is included in this repository.
@@ -382,8 +395,10 @@ ambiguous match (candidate counts/RVAs), unexpected bytes, failed call/landing
 - **Verification in this repository**: the DLL builds with MinGW-w64 x86_64,
   is PE32+ x86-64, exports `ModuleInitialize` and imports only system DLLs.
   The decision engine was exercised against synthetic images in a throwaway
-  host (97 assertions: every table write patches, second pass writes nothing,
-  negative cases, callee function-bounds checks and config fallbacks); the
+  host (140 assertions: every table write patches, every alternate candidate
+  of a logical-write group patches on its own synthetic image, second pass
+  writes nothing, negative cases, callee function-bounds checks and config
+  fallbacks); the
   plugin entry was smoke-tested under Wine (banner, config load, scan, per-fix
   skip logging).
 

@@ -7,7 +7,7 @@ once at load; every fix has its own switch in the config file.
 > Full implementation reference: [`../../docs/plugins/billy_fixes.md`](../../docs/plugins/billy_fixes.md).
 > Loosely based on the Billy Hoyle default patch selection in
 > St0nys-AIO-WoW-EXE-Patcher; see [`../../CREDITS.md`](../../CREDITS.md).
-> Current plugin version: **0.3.0** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
+> Current plugin version: **0.4.0** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
 
 ## Deliverable
 
@@ -102,11 +102,11 @@ present but ambiguous or wrong site still fails the whole fix.
 
 ## Versioning
 
-The plugin version is defined in `src/billy_fixes_version.h` (`0.3.0`, site
+The plugin version is defined in `src/billy_fixes_version.h` (`0.4.0`, site
 format `1`) and printed in the first line of `billy_fixes_64.log`:
 
 ```text
-[YYYY-MM-DD HH:MM:SS] [INFO] ---- billy fixes (billy_fixes_64.dll) v0.3.0 ----
+[YYYY-MM-DD HH:MM:SS] [INFO] ---- billy fixes (billy_fixes_64.dll) v0.4.0 ----
 ```
 
 Changes are recorded in [`../../CHANGELOG.md`](../../CHANGELOG.md).
@@ -138,6 +138,12 @@ CI (`.github/workflows/build.yml`) builds the plugin and uploads it as the
   is bounded by the callee's own PE exception-table (`.pdata`) function extent,
   so the wide window used for newer builds cannot spill into a sibling
   function.
+- Candidate signatures cover several client code-generation families,
+  including the `WowClient64` spellings for `ForceReaction`, `DeadChat`,
+  `MaxChars`, `CastBars`, `Glue` and `EnvDetail`; where a `WowClient64` exe
+  already carries a fix (`MpqNames`, `FarClip`, `GroundDist`) the signature or
+  expected bytes do not match and the fix refuses rather than overwriting it,
+  and `NoTransparency` is absent there so that fix fails closed.
 - Fixes fail closed independently: one unrecognised site costs one fix, not
   the whole set; a write failure rolls back the bytes that fix already wrote.
 - A second `ModuleInitialize` rewrites nothing (`already applied` or `no

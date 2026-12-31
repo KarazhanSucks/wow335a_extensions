@@ -360,6 +360,39 @@ line of its own log (`dll_loader.log` / `dll_loader_64.log` /
 
 ## billy_fixes (x64 plugin)
 
+### 0.4.0 — 2026-12-31
+
+- Extended the write table for the `WowClient64` release family (all 53
+  measured releases), with the 17 fixes / 24 logical writes unchanged and no
+  engine or contract change (site format version stays `1`):
+  - `ForceReaction`: added the full `CGReputationInfo::LeaveWorld` body as a
+    second `Caller` anchor (the tail-jump wrapper remains for the Waystone
+    images and the v0.9.2-8ce11531 build); both have their one `E8` caller
+    inside `CGGameUI::LeaveWorld`.
+  - `DeadChat`: added the `WowClient64` guard spelling in
+    `Script_SendChatMessage` (query through r12/r14, branch byte wildcarded).
+  - `MaxChars`: added three `cmp r8b,0x0A; cmovbe` register spellings
+    (`40 80 FF ?? 44 0F 46 E8 4C`, `41 80 FD ?? 44 0F 46 E0 4D`,
+    `40 80 FD ?? 44 0F 46 F0 44`; immediate wildcarded).
+  - `CastBars`: added the `CGGameUI::ClearTarget` block with the extra
+    global/bag-UI guards; its trailing `E8` at `+0x45` is verified with
+    `call=StopNamePlateSpellbar`.
+  - `Glue`: the folder guard is now an optional write (the `WowClient64`
+    releases dropped `DeleteInterfaceFiles` and its literals), and two
+    `WowClient64` signature-check spellings were added — the first-generation
+    `memcmp` + `neg eax` (patched bytes wildcarded) and the recompiled bswap
+    form that negates on the mismatch path only.
+  - `EnvDetail`: added the `WowClient64` unlock under the optional unlock
+    group (`movss`/`maxss` 0.5 floor becomes `movaps`; the 1.5 ceiling is
+    already absent from those exes).
+- Documented the `WowClient64` release matrix: `MpqNames`, `FarClip` and
+  `GroundDist` are already carried by those exes (the signatures or expected
+  bytes do not match, so the fixes refuse), and `NoTransparency` is absent
+  there so that fix fails closed; the other twelve fixes resolve.
+- Plugin version bumped `0.3.0` -> `0.4.0` in
+  `plugins/billy_fixes/src/billy_fixes_version.h` (MINOR: new candidates and
+  optional writes); docs updated.
+
 ### 0.3.0 — 2026-12-31
 
 - Added the v0.9.3-e16c04a0 `ItemCache` timeout callee spelling as a fourth

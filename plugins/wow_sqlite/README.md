@@ -7,7 +7,7 @@ API. Addons that do not use it are unaffected; `LibSQLite-1.0` falls back to
 SavedVariables when the DLL is absent.
 
 > Full implementation reference: [`../../docs/plugins/wow_sqlite.md`](../../docs/plugins/wow_sqlite.md).
-> Current plugin version: **0.1.0** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
+> Current plugin version: **0.2.0** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
 
 ## Deliverables
 
@@ -70,13 +70,13 @@ compiled default):
 
 ## Versioning
 
-Both builds share `src/wow_sqlite_version.h` (`0.1.0`, config/site format `1`;
+Both builds share `src/wow_sqlite_version.h` (`0.2.0`, config/site format `1`;
 the Lua bridge ABI is `kAbiVersion = 1`). The version is printed in the first
 line of the plugin log:
 
 ```text
-[10:54:35.303] [wow_sqlite] ---- wow_sqlite (wow_sqlite.dll) v0.1.0 ----
-[10:54:35.324] [wow_sqlite] ---- wow_sqlite (wow_sqlite_64.dll) v0.1.0 ----
+[10:54:35.303] [wow_sqlite] ---- wow_sqlite (wow_sqlite.dll) v0.2.0 ----
+[10:54:35.324] [wow_sqlite] ---- wow_sqlite (wow_sqlite_64.dll) v0.2.0 ----
 ```
 
 Changes are recorded in [`../../CHANGELOG.md`](../../CHANGELOG.md).
@@ -113,10 +113,13 @@ architectures in separate jobs and uploads `wow-plugin-wow-sqlite-x86` and
   API functions, `FrameScript_RegisterFunction`, the `lua_State*` global slot
   and the TLS chain are resolved by signature and structure for both the
   Waystone (Lua 5.1) and `WowClient64` (LuaJIT 2.1 GC64) families, and the
-  client's function-pointer validator bounds are widened after proof; an
-  unresolved or ambiguous site refuses publication. Exports
-  `ModuleInitialize(HMODULE)`, `luaopen_wow_sqlite()` and the inert `lp_*`
-  test-host hooks.
+  client's function-pointer validator bounds are widened after proof. The host
+  family is taken from the first resolved API function; from then on only that
+  family's spellings count (a same-shaped function in the other family is a
+  lookalike, logged and ignored), and within the family the total match count
+  must still be exactly one. An unresolved or ambiguous site refuses
+  publication. Exports `ModuleInitialize(HMODULE)`, `luaopen_wow_sqlite()` and
+  the inert `lp_*` test-host hooks.
 - Both builds resolve database paths against the game directory, reject
   escapes, generation-check every database/statement handle, cap SQL and
   value sizes, and never call Lua from a background thread.

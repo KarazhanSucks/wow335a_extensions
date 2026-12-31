@@ -327,10 +327,19 @@ bool TryChainedRegister(const uint8_t* text, size_t size, Family family,
     return true;
 }
 
+// Once the first resolved API site has named the host family (Lua 5.1 on
+// Waystone, LuaJIT 2.1 GC64 on WowClient64), a match in the other family's
+// spellings is a lookalike, not an ambiguity.  v0.9.3-e16c04a0 added a
+// client helper at 0xD2DF0 with the Waystone lua_pushstring body while the
+// real LuaJIT lua_pushstring sits at 0x8A9FC0; counting both left the site
+// unresolved and the whole Lua API refused.  Within the selected family the
+// count must still be exactly one, and a site with no in-family match is
+// still refused.
 bool ScanGroup(const uint8_t* text, size_t size, const char* name,
                const Variant* variants, size_t variantCount,
-               ScanHit& out, std::string& error) {
+               Family known, ScanHit& out, std::string& error) {
     std::vector<ScanHit> hits;
+    std::vector<ScanHit> lookalikes;
     for (size_t i = 0; i < variantCount; ++i) {
         pattern::Signature compiled;
         if (!pattern::Compile(variants[i].sig, compiled)) {
@@ -341,9 +350,14 @@ bool ScanGroup(const uint8_t* text, size_t size, const char* name,
         const std::vector<size_t> found =
             pattern::Scan(const_cast<uint8_t*>(text), size, compiled);
         for (size_t off : found) {
-            hits.push_back(ScanHit{variants[i].family,
-                                   const_cast<uint8_t*>(text + off), false,
-                                   static_cast<int>(i)});
+            ScanHit hit{variants[i].family,
+                        const_cast<uint8_t*>(text + off), false,
+                        static_cast<int>(i)};
+            if (known == Family::None || hit.family == known) {
+                hits.push_back(hit);
+            } else {
+                lookalikes.push_back(hit);
+            }
         }
     }
     if (hits.size() == 1) {
@@ -353,11 +367,20 @@ bool ScanGroup(const uint8_t* text, size_t size, const char* name,
     if (hits.size() > 1) {
         error = std::string(name) + " matched " +
                 std::to_string(hits.size()) +
-                " places across its measured spellings; refusing to guess";
+                " places across its measured spellings" +
+                (known == Family::None
+                     ? std::string()
+                     : std::string(" in the ") + FamilyName(known) +
+                           " family") +
+                "; refusing to guess";
         return false;
     }
-    // No exact match: try the common detour prologues against each spelling.
+    // No exact in-family match: try the common detour prologues against each
+    // accepted spelling.
     for (size_t i = 0; i < variantCount; ++i) {
+        if (known != Family::None && variants[i].family != known) {
+            continue;
+        }
         std::string detourError;
         if (!TryDetoured(text, size, variants[i].sig, variants[i].family,
                          hits, detourError)) {
@@ -377,8 +400,16 @@ bool ScanGroup(const uint8_t* text, size_t size, const char* name,
         return true;
     }
     if (hits.empty()) {
-        error = std::string(name) + " signature not found -- the client layout "
-                "has changed; re-derive the signatures for this client build";
+        if (!lookalikes.empty()) {
+            error = std::string(name) + ": no " + FamilyName(known) +
+                    " spelling matched (ignored " +
+                    std::to_string(lookalikes.size()) +
+                    " cross-family lookalike(s))";
+        } else {
+            error = std::string(name) + " signature not found -- the client "
+                    "layout has changed; re-derive the signatures for this "
+                    "client build";
+        }
         return false;
     }
     error = std::string(name) + " matched " +
@@ -589,8 +620,8 @@ bool ResolveSites(ResolvedSites& out) {
     Family family = Family::None;
     for (Entry& e : entries) {
         std::string error;
-        if (!ScanGroup(text, textSize, e.name, e.variants, e.count, e.hit,
-                       error)) {
+        if (!ScanGroup(text, textSize, e.name, e.variants, e.count, family,
+                       e.hit, error)) {
             problems.push_back(error);
             continue;
         }
@@ -617,7 +648,7 @@ bool ResolveSites(ResolvedSites& out) {
     ScanHit regHit;
     std::string regError;
     bool regFound = ScanGroup(text, textSize, "FrameScript_RegisterFunction",
-                              kRegister, 4, regHit, regError);
+                              kRegister, 4, family, regHit, regError);
     if (!regFound && family != Family::None) {
         std::string chainedError;
         ScanHit chained;

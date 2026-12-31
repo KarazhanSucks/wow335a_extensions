@@ -253,8 +253,13 @@ path rejections, site-resolution results and SQLite errors are logged.
   - **`WowClient64` family**: LuaJIT 2.1 GC64, with two spellings of the
     LuaJIT bodies (the second differs in instruction selection, e.g. the push
     tail reloads `L->top` instead of `add qword [rcx+0x28], 8`).
-  - Each function is required to match exactly one place across all
-    spellings; every resolved family must agree; cross-checks confirm
+  - The host family is taken from the first resolved API function; from then
+    on only that family's spellings count. A same-shaped function in the
+    other family is treated as a lookalike (logged and ignored — e.g.
+    v0.9.3-e16c04a0's client helper at `0xD2DF0` has the Waystone
+    `lua_pushstring` body while the real LuaJIT one sits at `0x8A9FC0`), and
+    within the selected family each function is still required to match
+    exactly one place. Every resolved family must agree; cross-checks confirm
     `RegisterFunction`'s calls/jumps land on the resolved `lua_pushcclosure`,
     `lua_pushstring` and `lua_setfield`, that `lua_getfield`/`lua_setfield`
     share their index2adr/strlen/interner helpers, that the old and new
@@ -338,9 +343,9 @@ Both builds share `src/wow_sqlite_version.h`:
 
 ```c
 #define WOW_SQLITE_VERSION_MAJOR 0
-#define WOW_SQLITE_VERSION_MINOR 1
+#define WOW_SQLITE_VERSION_MINOR 2
 #define WOW_SQLITE_VERSION_PATCH 0
-#define WOW_SQLITE_VERSION_STRING "0.1.0"
+#define WOW_SQLITE_VERSION_STRING "0.2.0"
 #define WOW_SQLITE_SITE_FORMAT_VERSION 1
 ```
 
@@ -354,8 +359,8 @@ change. The bridge ABI number `kAbiVersion` (currently `1`) lives in
 The version banner is the first line of the plugin log when `Log=1`:
 
 ```text
-[10:54:35.303] [wow_sqlite] ---- wow_sqlite (wow_sqlite.dll) v0.1.0 ----
-[10:54:35.324] [wow_sqlite] ---- wow_sqlite (wow_sqlite_64.dll) v0.1.0 ----
+[10:54:35.303] [wow_sqlite] ---- wow_sqlite (wow_sqlite.dll) v0.2.0 ----
+[10:54:35.324] [wow_sqlite] ---- wow_sqlite (wow_sqlite_64.dll) v0.2.0 ----
 ```
 
 ---

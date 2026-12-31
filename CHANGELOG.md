@@ -83,6 +83,22 @@ line of its own log (`dll_loader.log` / `dll_loader_64.log` /
 
 ## wow_sqlite (dual-arch plugin)
 
+### 0.2.0 — 2026-12-31
+
+- Added Lua-family gating to the 64-bit site resolver for the v0.9.3
+  `WowClient64` releases: once the first resolved API function names the host
+  family (Lua 5.1 on Waystone, LuaJIT 2.1 GC64 on `WowClient64`), only that
+  family's spellings count. On v0.9.3-e16c04a0 a client helper at `0xD2DF0`
+  has the Waystone `lua_pushstring` body while the real LuaJIT one sits at
+  `0x8A9FC0`; the cross-family lookalike is logged and ignored instead of
+  making the site ambiguous and disabling the Lua API.
+- Within the selected family the total match count must still be exactly one,
+  detour retries apply only to in-family spellings, and a site with no
+  in-family match is refused with the lookalike count. The config/site
+  contract is unchanged (site format version stays `1`).
+- Plugin version bumped `0.1.0` -> `0.2.0` in
+  `plugins/wow_sqlite/src/wow_sqlite_version.h`; docs updated.
+
 ### 0.1.0 — 2026-12-26
 
 - Initial versioned release of the dual-architecture `wow_sqlite` plugin,

@@ -145,15 +145,33 @@ struct Region {
     size_t rva = 0;
 };
 
+// One function's byte extent inside .text, as offsets from text.base
+// (adjacent .pdata fragments already merged; sorted, non-overlapping).
+struct FunctionRange {
+    size_t begin = 0;
+    size_t end = 0;
+};
+
 struct Module {
     Region text;
     Region rdata;
     Region data;  // VirtualSize, not SizeOfRawData: the tail is zero-fill
+    // Optional function extents from the PE exception table (.pdata).  The
+    // Callee kind bounds its locator search by the callee's own function so
+    // a wide window cannot spill into the next sibling function.  Null (the
+    // synthetic hosts) leaves the search bounded by the section only.
+    const FunctionRange* functions = nullptr;
+    size_t function_count = 0;
 };
 
 // Resolve a named section of the host executable.  The DLL entry uses this;
 // a host test builds its regions by hand.
 bool HostSection(const char* name, Region& out);
+
+// The host executable's function extents from its .pdata exception table
+// (data directory 3), as offsets from .text.base, sorted and merged.  The
+// DLL entry uses this; false when the table is absent or malformed.
+bool HostFunctionRanges(std::vector<FunctionRange>& out);
 
 // --- configuration ---------------------------------------------------------
 

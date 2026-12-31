@@ -98,6 +98,14 @@ extern "C" __declspec(dllexport) void ModuleInitialize(HMODULE self) {
                     "moon colour will be skipped");
     }
 
+    // The Callee locator search is bounded by each callee's own .pdata
+    // function extent; without the table it falls back to the section bound.
+    std::vector<billy::FunctionRange> functions;
+    if (billy::HostFunctionRanges(functions)) {
+        module.functions = functions.data();
+        module.function_count = functions.size();
+    }
+
     const billy::Report report = billy::Apply(module, config);
     wslog::Info("billy_fixes finished: %zu applied, %zu already, %zu disabled, "
                 "%zu skipped, %zu failed",

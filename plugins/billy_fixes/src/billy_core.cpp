@@ -132,6 +132,28 @@ struct AddressMatch {
     size_t offset = 0;
 };
 
+// The .pdata function extent containing `offset` (relative to text.base), or
+// null when the module carries no function table or the offset is in none.
+const FunctionRange* FunctionAt(const Module& module, size_t offset) {
+    if (module.functions == nullptr || module.function_count == 0) {
+        return nullptr;
+    }
+    size_t lo = 0;
+    size_t hi = module.function_count;
+    while (lo < hi) {
+        const size_t mid = lo + (hi - lo) / 2;
+        const FunctionRange& range = module.functions[mid];
+        if (offset < range.begin) {
+            hi = mid;
+        } else if (offset >= range.end) {
+            lo = mid + 1;
+        } else {
+            return &range;
+        }
+    }
+    return nullptr;
+}
+
 bool FindAddress(const Module& module, int64_t address, size_t length,
                  AddressMatch& out) {
     if (address < 0) {
@@ -710,9 +732,16 @@ CandidateResult ResolveCandidate(const WriteSpec& spec, const Module& module,
                     "a candidate's callee is not in the table's section";
                 continue;
             }
-            const size_t windowBytes =
+            size_t windowBytes =
                 std::min(static_cast<size_t>(window),
                          callee.region->size - callee.offset);
+            if (callee.region == &module.text) {
+                const FunctionRange* fn = FunctionAt(module, callee.offset);
+                if (fn != nullptr && fn->end > callee.offset) {
+                    windowBytes = std::min(windowBytes,
+                                           fn->end - callee.offset);
+                }
+            }
             std::vector<size_t> found;
             for (const pattern::Signature& locator : locators) {
                 for (const size_t hit : pattern::Scan(
@@ -1543,6 +1572,75 @@ bool HostSection(const char* name, Region& out) {
         return true;
     }
     return false;
+}
+
+bool HostFunctionRanges(std::vector<FunctionRange>& out) {
+    out.clear();
+    HMODULE module = GetModuleHandleA(nullptr);
+    if (module == nullptr) {
+        return false;
+    }
+    const auto* base = reinterpret_cast<const uint8_t*>(module);
+    const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew <= 0) {
+        return false;
+    }
+    const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(
+        base + dos->e_lfanew);
+    if (nt->Signature != IMAGE_NT_SIGNATURE ||
+        nt->OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR64_MAGIC) {
+        return false;
+    }
+    uint32_t text_rva = 0;
+    const IMAGE_SECTION_HEADER* section = IMAGE_FIRST_SECTION(nt);
+    for (WORD i = 0; i < nt->FileHeader.NumberOfSections; ++i, ++section) {
+        char sectionName[9] = {0};
+        std::memcpy(sectionName, section->Name, 8);
+        if (std::strcmp(sectionName, ".text") == 0) {
+            text_rva = section->VirtualAddress;
+            break;
+        }
+    }
+    if (text_rva == 0) {
+        return false;
+    }
+    const IMAGE_DATA_DIRECTORY& table =
+        nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXCEPTION];
+    if (table.VirtualAddress == 0 ||
+        table.Size < sizeof(IMAGE_RUNTIME_FUNCTION_ENTRY) ||
+        static_cast<uint64_t>(table.VirtualAddress) + table.Size >
+            nt->OptionalHeader.SizeOfImage) {
+        return false;
+    }
+    const auto* entries = reinterpret_cast<const IMAGE_RUNTIME_FUNCTION_ENTRY*>(
+        base + table.VirtualAddress);
+    const size_t count = table.Size / sizeof(IMAGE_RUNTIME_FUNCTION_ENTRY);
+    std::vector<FunctionRange> ranges;
+    for (size_t i = 0; i < count; ++i) {
+        const uint32_t begin = entries[i].BeginAddress;
+        const uint32_t end = entries[i].EndAddress;
+        if (begin == 0 && end == 0) {
+            break;
+        }
+        if (end <= begin || begin < text_rva) {
+            continue;
+        }
+        ranges.push_back(FunctionRange{begin - text_rva, end - text_rva});
+    }
+    std::sort(ranges.begin(), ranges.end(),
+              [](const FunctionRange& a, const FunctionRange& b) {
+                  return a.begin < b.begin;
+              });
+    // Chained unwind fragments are consecutive entries; merge them so one
+    // function is one extent.
+    for (const FunctionRange& range : ranges) {
+        if (!out.empty() && out.back().end == range.begin) {
+            out.back().end = std::max(out.back().end, range.end);
+        } else {
+            out.push_back(range);
+        }
+    }
+    return !out.empty();
 }
 
 // --- top level -------------------------------------------------------------

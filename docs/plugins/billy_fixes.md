@@ -131,8 +131,8 @@ Everything lives in `src/billy_fixes_version.h`:
 
 | Macro | Meaning |
 |---|---|
-| `BILLY_FIXES_VERSION_MAJOR` / `MINOR` / `PATCH` | Semantic version of the plugin (currently `0.2.0`). |
-| `BILLY_FIXES_VERSION_STRING` | `"0.2.0"` — the same version as a string. |
+| `BILLY_FIXES_VERSION_MAJOR` / `MINOR` / `PATCH` | Semantic version of the plugin (currently `0.3.0`). |
+| `BILLY_FIXES_VERSION_STRING` | `"0.3.0"` — the same version as a string. |
 | `BILLY_FIXES_SITE_FORMAT_VERSION` | Version of the site/model contract (currently `1`): the fix/write/anchor tables, the write kinds and structural checks, and the ini sections/keys. |
 
 What the version follows (semantic versioning):
@@ -153,7 +153,7 @@ Where the version shows up:
 - The first line of every `billy_fixes_64.log`:
 
   ```text
-  [YYYY-MM-DD HH:MM:SS] [INFO] ---- billy fixes (billy_fixes_64.dll) v0.2.0 ----
+  [YYYY-MM-DD HH:MM:SS] [INFO] ---- billy fixes (billy_fixes_64.dll) v0.3.0 ----
   ```
 
 - `CHANGELOG.md` at the repository root holds one entry per plugin version
@@ -180,7 +180,7 @@ state (`1` = on), and a one-line summary.
 
 | # | key | writes | what it changes |
 |---:|---|---|---|
-| 3 | `ItemCache` | 1 | The item-cache refresh delay `add eax, 0x7530` (or the v0.9.2 `lea eax,[rcx+0x7530]`) becomes `+ 0`: item changes are visible immediately instead of after 30 seconds. |
+| 3 | `ItemCache` | 1 | The item-cache refresh delay `add eax, 0x7530` (or the v0.9.2 `lea eax,[rcx+0x7530]` / v0.9.3 `add eax, 0x7530; mov [rbx+0x7c], ebp; mov r14d, ebp`) becomes `+ 0`: item changes are visible immediately instead of after 30 seconds. |
 | 21 | `MpqNames` | 2 | The two patch-archive literals `patch-?.MPQ` and `patch-%s-?.MPQ` become `patch-*.MPQ` and `patch-%s-*.MPQ`; `?` matches one character, `*` matches any. |
 | 22 | `LocalData` | 1 | The first `SFile` disk check call is dropped and its cleared locale becomes `-1`, so the second call uses the loose file path in `Data\`. |
 | 33 | `AreaTrigger` | 1 | The area-trigger poll interval `mov ecx, 0x64` becomes `0x32`: 100 ms becomes 50 ms. |
@@ -209,7 +209,7 @@ but ambiguous or wrong site still fails the fix hard.
 | `Inline` | the signature match plus `offset` |
 | `Rip` | a RIP-relative displacement inside the match, optionally biased to a nearby field; the target may be in another section (BlueMoon's `.data` tail) |
 | `Caller` | the one `E8` call in the section whose destination is the anchor function (ForceReaction); if the signature matches more than once, exactly one match must have exactly one `E8` caller |
-| `Callee` | a locator (or pipe-separated alternative locators, one per measured code-generator spelling) inside the function called by the wrapper's named `E8`; exactly one wrapper whose callee carries the locator must pass (ItemCache) |
+| `Callee` | a locator (or pipe-separated alternative locators, one per measured code-generator spelling) inside the function called by the wrapper's named `E8`; the search is bounded by the callee's own `.pdata` function extent within the window, so a wide window cannot spill into a neighbouring sibling function; exactly one wrapper whose callee carries the locator must pass (ItemCache) |
 
 ### Structural checks
 
@@ -218,7 +218,7 @@ but ambiguous or wrong site still fails the fix hard.
 | `call=` | the targeted `E8` lands on the named anchor function |
 | `landing=` | the replacement jump lands on the measured bytes |
 | `lea=` | the RIP-relative `lea` at the site loads the named string anchor, telling two same-shape guards apart |
-| `callee=` | the locator (or pipe-separated alternatives) matches exactly once in the first `window` bytes of the callee |
+| `callee=` | the locator (or pipe-separated alternatives) matches exactly once in the first `window` bytes of the callee, clipped to its `.pdata` function extent |
 | `float=` | the RIP-relative `movss` at the site loads the named float; when the signature matches more than once this selects the instance. A site already holding its replacement also passes, so a second pass still reports already applied. |
 
 `float=` exists because three world-parameter callbacks and two EnvDetail
@@ -335,7 +335,7 @@ the file is reopened per line so a crash cannot lose buffered output.
 Typical log lines:
 
 ```text
-[2026-12-26 10:25:00] [INFO] ---- billy fixes (billy_fixes_64.dll) v0.2.0 ----
+[2026-12-26 10:25:00] [INFO] ---- billy fixes (billy_fixes_64.dll) v0.3.0 ----
 [2026-12-26 10:25:00] [INFO] [billy_fixes] Enabled=1 DryRun=0, 17 of 17 fixes on (C:\Games\Waystone\billy_fixes_64.ini)
 [2026-12-26 10:25:00] [INFO] host .text at 00007FF7A0100000 (..., RVA 0x1000), .rdata at ..., .data at ...
 [2026-12-26 10:25:00] [INFO] [ItemCache] refresh delay at .text RVA 0x...: 30 75 00 00 -> 00 00 00 00
@@ -382,9 +382,10 @@ ambiguous match (candidate counts/RVAs), unexpected bytes, failed call/landing
 - **Verification in this repository**: the DLL builds with MinGW-w64 x86_64,
   is PE32+ x86-64, exports `ModuleInitialize` and imports only system DLLs.
   The decision engine was exercised against synthetic images in a throwaway
-  host (92 assertions: every table write patches, second pass writes nothing,
-  negative cases and config fallbacks); the plugin entry was smoke-tested
-  under Wine (banner, config load, scan, per-fix skip logging).
+  host (97 assertions: every table write patches, second pass writes nothing,
+  negative cases, callee function-bounds checks and config fallbacks); the
+  plugin entry was smoke-tested under Wine (banner, config load, scan, per-fix
+  skip logging).
 
 ---
 

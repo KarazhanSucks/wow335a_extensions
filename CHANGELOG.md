@@ -356,6 +356,24 @@ line of its own log (`dll_loader.log` / `dll_loader_64.log` /
 
 ## billy_fixes (x64 plugin)
 
+### 0.3.0 — 2026-12-31
+
+- Added the v0.9.3-e16c04a0 `ItemCache` timeout callee spelling as a fourth
+  `callee=` locator alternative (`cmp eax, edi; js rel32; add eax, 0x7530;
+  mov [rbx+0x7c], ebp; mov r14d, ebp`, pattern `88 ?? ?? ?? ?? 05 ?? ?? ??
+  ?? 89 6B 7C 44 8B F5`) and widened the ItemCache window to `0x400` (the
+  callee grew to `0x373` bytes and the timeout moved to offset `+0x2A9`).
+- Bounded the `Callee` locator search by the callee's own function extent
+  from the PE exception table (`.pdata`, data directory 3, chained fragments
+  merged): `HostFunctionRanges` and `FunctionAt` in `billy_core`, behind an
+  optional `Module::functions` table so synthetic hosts and absent tables keep
+  the section bound; `billy_fixes.cpp` loads the table at startup. This keeps
+  the `0x400` window from spilling into the neighbouring sibling callees,
+  which carry the same timeout code back to back.
+- The site table and engine grammar stay backwards compatible (site format
+  version stays `1`). Plugin version bumped `0.2.0` -> `0.3.0` in
+  `plugins/billy_fixes/src/billy_fixes_version.h`; docs updated.
+
 ### 0.2.0 — 2026-12-27
 
 - Added the `WowClient64` v0.9.2 resolution fixes:

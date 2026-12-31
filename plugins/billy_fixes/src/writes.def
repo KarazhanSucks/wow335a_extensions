@@ -159,17 +159,20 @@ BILLY_WRITE(Horizon, "scale cap", Text, Text, "48 83 EC ?? 49 8B C8 E8 ?? ?? ?? 
 // call, so the raw value passes and both bounds go.
 // WowClient64 (all 53 releases): the callback applies the 0.5 floor with
 // `movss xmm1,[0.5]; maxss xmm1,xmm0; movaps xmm0,xmm1` and has no 1.5
-// ceiling (the upper bound is already carried by the exe).  Replacing the
-// maxss with movaps passes the raw value, the same pass-through the Waystone
-// unlock produces; the patched bytes are wildcarded so a second pass still
-// sees the site.
+// ceiling (the upper bound is already carried by the exe).  The 4-byte maxss
+// `F3 0F 5F C8` becomes the 4-byte `0F 28 C8 90` (movaps xmm1,xmm0; nop) so
+// the raw value passes, the same pass-through the Waystone unlock produces.
+// The replacement must cover the whole expected span: a 3-byte replacement
+// would leave the maxss's modrm byte C8 behind as a stray opcode.  The
+// patched bytes are wildcarded in the signature so a second pass still sees
+// the site.
 // Old generation: a different spelling that converts the value to a percent.
 // Values above 1.5 skip the percent path for an integer parse, and the
 // percent is clamped to [50, 150].  The first write NOPs the branch back onto
 // the percent path; the second NOPs the whole clamp block.  Both old-generation
 // writes are optional: the other generation simply does not carry them.
 BILLY_WRITE(EnvDetail, "unlock", Text, Text, "48 83 EC ?? 49 8B C8 E8 ?? ?? ?? ?? 0F 28 C8 ?? ?? ?? ?? ?? ?? ?? ?? 0F 2F C1 77 ??", Inline, 0x0F, 0, 0, "F3 0F 10 05 ?? ?? ?? ??", "0F 28 C1 EB 14 90 90 90", "float=0x0F:0.5", 1)
-BILLY_WRITE(EnvDetail, "unlock", Text, Text, "48 83 EC 28 49 8B C8 E8 ?? ?? ?? ?? F3 0F 10 0D ?? ?? ?? ?? ?? ?? ?? ?? 0F 28 C1 E8 ?? ?? ?? ?? B0 01 48 83 C4 28 C3", Inline, 0x14, 0, 0, "F3 0F 5F C8", "0F 28 C8", "float=0x0C:0.5", 1)
+BILLY_WRITE(EnvDetail, "unlock", Text, Text, "48 83 EC 28 49 8B C8 E8 ?? ?? ?? ?? F3 0F 10 0D ?? ?? ?? ?? ?? ?? ?? ?? 0F 28 C1 E8 ?? ?? ?? ?? B0 01 48 83 C4 28 C3", Inline, 0x14, 0, 0, "F3 0F 5F C8", "0F 28 C8 90", "float=0x0C:0.5", 1)
 BILLY_WRITE(EnvDetail, "raw value", Text, Text, "40 53 48 83 EC 20 49 8B C8 49 8B D8 E8 ?? ?? ?? ?? F3 0F 10 0D ?? ?? ?? ?? 0F 2F C8 ?? ??", Inline, 0x1C, 0, 0, "72 16", "90 90", "float=0x11:1.5", 1)
 BILLY_WRITE(EnvDetail, "clamp removal", Text, Text, "48 8B CB E8 ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? 66 0F 6E C0 0F 5B C0 F3 0F 59 05 ?? ?? ?? ?? E8", Inline, 8, 0, 0, "83 F8 32 7D 07 B8 32 00 00 00 EB 0A B9 96 00 00 00 3B C1 0F 4F C1", "90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90 90", "", 1)
 

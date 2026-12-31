@@ -91,7 +91,8 @@ struct WriteSpec {
     int16_t end;              // Rip/Callee: match -> end of disp32/call
     int16_t bias;             // Rip/Callee: added to the resolved address
     const char* expected;     // hex bytes with ?? wildcards
-    const char* replacement;  // hex bytes; ?? keeps the original byte
+    const char* replacement;  // hex bytes, same length as expected; ?? keeps
+                              // the original byte
     // "", "call=<anchor>", "landing=<hex>", "lea=<offset>:<anchor>",
     // "callee=<window>:<hex>", "float=<offset>:<value>".
     //   call=    the target is an E8 whose destination must be the anchor;

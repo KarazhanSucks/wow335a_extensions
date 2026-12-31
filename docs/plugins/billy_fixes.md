@@ -131,8 +131,8 @@ Everything lives in `src/billy_fixes_version.h`:
 
 | Macro | Meaning |
 |---|---|
-| `BILLY_FIXES_VERSION_MAJOR` / `MINOR` / `PATCH` | Semantic version of the plugin (currently `0.4.0`). |
-| `BILLY_FIXES_VERSION_STRING` | `"0.4.0"` — the same version as a string. |
+| `BILLY_FIXES_VERSION_MAJOR` / `MINOR` / `PATCH` | Semantic version of the plugin (currently `0.4.1`). |
+| `BILLY_FIXES_VERSION_STRING` | `"0.4.1"` — the same version as a string. |
 | `BILLY_FIXES_SITE_FORMAT_VERSION` | Version of the site/model contract (currently `1`): the fix/write/anchor tables, the write kinds and structural checks, and the ini sections/keys. |
 
 What the version follows (semantic versioning):
@@ -153,7 +153,7 @@ Where the version shows up:
 - The first line of every `billy_fixes_64.log`:
 
   ```text
-  [YYYY-MM-DD HH:MM:SS] [INFO] ---- billy fixes (billy_fixes_64.dll) v0.4.0 ----
+  [YYYY-MM-DD HH:MM:SS] [INFO] ---- billy fixes (billy_fixes_64.dll) v0.4.1 ----
   ```
 
 - `CHANGELOG.md` at the repository root holds one entry per plugin version
@@ -191,7 +191,7 @@ state (`1` = on), and a one-line summary.
 | 46 | `MaxChars` | 1 | The character-per-realm compare `0x0A` becomes `0xFF`: 10 becomes 255. The server must allow it. Three `cmp r8b,0x0A; cmovbe` register spellings cover the `WowClient64` `RealmConnection::HandleCharEnum` site (the immediate is wildcarded). |
 | 55 | `FarClip` | 3 | New generation: the two clamped limits 791.667 and 1583.333 both become 10000. Old generation: the `727` limit becomes 10000, and two branches are forced onto that limit's path so the shared `2500` constant is never retargeted. The `183.333` minimum is untouched. |
 | 56 | `Horizon` | 1 | The `horizonFarclipScale` callback's 6.0 cap is doubled twice at the clamp, so the maximum becomes 12. The minimum stays 3. |
-| 57 | `EnvDetail` | 3 | New generation: the 0.5 load is replaced with a pass-through to the setter, removing both bounds. Old generation: a branch is NOPed and the whole 22-byte `[50, 150]` percent clamp is NOPed, so the raw value passes. A third, optional spelling covers the `WowClient64` unlock (`movss`/`maxss` 0.5 floor becomes `movaps`; the 1.5 ceiling is already absent from those exes). |
+| 57 | `EnvDetail` | 3 | New generation: the 0.5 load is replaced with a pass-through to the setter, removing both bounds. Old generation: a branch is NOPed and the whole 22-byte `[50, 150]` percent clamp is NOPed, so the raw value passes. A third, optional spelling covers the `WowClient64` unlock (the 4-byte `maxss` `F3 0F 5F C8` becomes the 4-byte `0F 28 C8 90` — `movaps xmm1,xmm0; nop`; the 1.5 ceiling is already absent from those exes). |
 | 58 | `GroundDist` | 2 | The ground-effect distance cap 140.0 becomes 3166.667. On the old generation, a branch is forced onto its own 140 slot first, so the shared 500.0 load is never touched. |
 | 63 | `BlueMoon` | 1 | A `DNPlanet` colour field 0x14 bytes before the anchored store is set to `-1`, restoring the blue moon. |
 | 64 | `NoTransparency` | 1 | The first instruction of the opaque path becomes a jump over the transparency block, so the player character does not fade when the camera is close. |
@@ -256,7 +256,11 @@ For one fix the engine:
    match exactly once, pass the `float=` discriminator when the callback
    skeleton is shared, or — for `Callee` — be the one wrapper whose callee
    carries the locator. The expected bytes must still be there, unless the
-   site already holds its replacement.
+   site already holds its replacement. Each write's replacement must be the
+   same length as its expected span — a shorter replacement would leave the
+   tail of the original instruction behind as stray opcodes, a longer one
+   would overwrite bytes nothing verified — so a mismatched row fails that fix
+   closed at resolve time.
 2. **Fails closed at the fix level.** If any non-optional group is absent,
    ambiguous, holds unexpected bytes, or fails a structural check, the fix
    writes nothing; the reason and the fix's key are logged. Optional groups
@@ -342,7 +346,7 @@ the file is reopened per line so a crash cannot lose buffered output.
 Typical log lines:
 
 ```text
-[2026-12-26 10:25:00] [INFO] ---- billy fixes (billy_fixes_64.dll) v0.4.0 ----
+[2026-12-26 10:25:00] [INFO] ---- billy fixes (billy_fixes_64.dll) v0.4.1 ----
 [2026-12-26 10:25:00] [INFO] [billy_fixes] Enabled=1 DryRun=0, 17 of 17 fixes on (C:\Games\Waystone\billy_fixes_64.ini)
 [2026-12-26 10:25:00] [INFO] host .text at 00007FF7A0100000 (..., RVA 0x1000), .rdata at ..., .data at ...
 [2026-12-26 10:25:00] [INFO] [ItemCache] refresh delay at .text RVA 0x...: 30 75 00 00 -> 00 00 00 00
@@ -395,7 +399,8 @@ ambiguous match (candidate counts/RVAs), unexpected bytes, failed call/landing
 - **Verification in this repository**: the DLL builds with MinGW-w64 x86_64,
   is PE32+ x86-64, exports `ModuleInitialize` and imports only system DLLs.
   The decision engine was exercised against synthetic images in a throwaway
-  host (140 assertions: every table write patches, every alternate candidate
+  host (178 assertions: every table write patches, the table invariant that
+  each replacement is the same length as its expected span, every alternate candidate
   of a logical-write group patches on its own synthetic image, second pass
   writes nothing, negative cases, callee function-bounds checks and config
   fallbacks); the

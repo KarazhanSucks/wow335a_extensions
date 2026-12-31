@@ -17,8 +17,8 @@
 
 #define BILLY_FIXES_VERSION_MAJOR 0
 #define BILLY_FIXES_VERSION_MINOR 4
-#define BILLY_FIXES_VERSION_PATCH 0
-#define BILLY_FIXES_VERSION_STRING "0.4.0"
+#define BILLY_FIXES_VERSION_PATCH 1
+#define BILLY_FIXES_VERSION_STRING "0.4.1"
 
 // Version of the site/model contract this plugin understands: the fix and
 // write table (fixes.def / writes.def / anchors.def), the write kinds and

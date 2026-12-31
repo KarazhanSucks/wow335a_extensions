@@ -360,6 +360,23 @@ line of its own log (`dll_loader.log` / `dll_loader_64.log` /
 
 ## billy_fixes (x64 plugin)
 
+### 0.4.1 — 2026-12-31
+
+- Fixed the `WowClient64` `EnvDetail`/unlock row: its 3-byte replacement
+  `0F 28 C8` (`movaps xmm1,xmm0`) was written over the 4-byte `maxss`
+  `F3 0F 5F C8`, leaving the original modrm byte `C8` behind as a stray
+  opcode that corrupted the stack on the first `environmentDetail` callback
+  and stopped the client booting. The replacement is now the 4-byte
+  `0F 28 C8 90` (`movaps xmm1,xmm0; nop`), covering the whole span.
+- Hardened the engine: `ResolveCandidate` now refuses any write whose
+  replacement and expected spans differ in length (`the replacement and
+  expected bytes differ in length`) instead of only refusing a longer
+  replacement, so a mismatched row fails that fix closed at resolve time;
+  `WriteSpec::replacement` is documented as same-length.
+- Plugin version bumped `0.4.0` -> `0.4.1` in
+  `plugins/billy_fixes/src/billy_fixes_version.h` (PATCH: fix with no
+  contract change; site format stays `1`); docs updated.
+
 ### 0.4.0 — 2026-12-31
 
 - Extended the write table for the `WowClient64` release family (all 53

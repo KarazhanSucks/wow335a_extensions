@@ -7,7 +7,7 @@ once at load; every fix has its own switch in the config file.
 > Full implementation reference: [`../../docs/plugins/billy_fixes.md`](../../docs/plugins/billy_fixes.md).
 > Loosely based on the Billy Hoyle default patch selection in
 > St0nys-AIO-WoW-EXE-Patcher; see [`../../CREDITS.md`](../../CREDITS.md).
-> Current plugin version: **0.4.0** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
+> Current plugin version: **0.4.1** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
 
 ## Deliverable
 
@@ -102,11 +102,11 @@ present but ambiguous or wrong site still fails the whole fix.
 
 ## Versioning
 
-The plugin version is defined in `src/billy_fixes_version.h` (`0.4.0`, site
+The plugin version is defined in `src/billy_fixes_version.h` (`0.4.1`, site
 format `1`) and printed in the first line of `billy_fixes_64.log`:
 
 ```text
-[YYYY-MM-DD HH:MM:SS] [INFO] ---- billy fixes (billy_fixes_64.dll) v0.4.0 ----
+[YYYY-MM-DD HH:MM:SS] [INFO] ---- billy fixes (billy_fixes_64.dll) v0.4.1 ----
 ```
 
 Changes are recorded in [`../../CHANGELOG.md`](../../CHANGELOG.md).
@@ -144,6 +144,9 @@ CI (`.github/workflows/build.yml`) builds the plugin and uploads it as the
   already carries a fix (`MpqNames`, `FarClip`, `GroundDist`) the signature or
   expected bytes do not match and the fix refuses rather than overwriting it,
   and `NoTransparency` is absent there so that fix fails closed.
+- Every write's replacement must be the same length as its expected span; a
+  shorter replacement would leave the tail of the original instruction behind
+  as stray opcodes, so a mismatched row fails that fix closed at resolve time.
 - Fixes fail closed independently: one unrecognised site costs one fix, not
   the whole set; a write failure rolls back the bytes that fix already wrote.
 - A second `ModuleInitialize` rewrites nothing (`already applied` or `no

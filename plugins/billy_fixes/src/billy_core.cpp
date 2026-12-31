@@ -423,9 +423,13 @@ CandidateResult ResolveCandidate(const WriteSpec& spec, const Module& module,
         result.why = "the table's replacement bytes do not compile";
         return result;
     }
-    if (expected.bytes.size() < replacement.bytes.size()) {
+    // The replacement must cover exactly the bytes the expected pattern
+    // matched: a shorter one would leave the tail of the original instruction
+    // behind as stray opcodes, a longer one would overwrite bytes nothing
+    // verified.
+    if (expected.bytes.size() != replacement.bytes.size()) {
         result.status = CandidateStatus::InternalError;
-        result.why = "the replacement is longer than the expected bytes";
+        result.why = "the replacement and expected bytes differ in length";
         return result;
     }
 

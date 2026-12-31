@@ -261,6 +261,28 @@ line of its own log (`dll_loader.log` / `dll_loader_64.log` /
 
 ## deep_trace (dual-arch plugin)
 
+### 0.3.0 — 2026-12-31
+
+- Added a structural `WowClient64` `WardenClient::Process` fallback when none
+  of the four measured spellings matches. The polling function keeps the same
+  body across releases while its prologue, frame size and optional safety-gate
+  guard move (early v0.9.1 has no guard, mid v0.9.2 uses a `push rbx` 0xa0
+  frame, v0.9.3 uses five saved registers and a 0xb0 frame).
+  - `WardenProcessWow64Shaped` validates a `.pdata`-bounded function: an
+    in-frame `sub rsp, imm32` (0x80..0x2000) within the first 16 bytes, a
+    `/GS` cookie (`48 33 C4`), the critical-section enter block, the
+    `call <OsGetAsyncTimeMs>; mov [lastProcessTime], eax; mov ecx, [prev]`
+    tail, and the unlock path reloading the same critical section; both
+    decoded globals must be inside the image.
+  - The resolver anchors on the invariant tail, walks back up to `0x40` bytes
+    to the enter block, looks up the containing function in the PE exception
+    table (`.pdata`, data directory 3), and requires exactly one candidate.
+    The four spellings stay as the fast path; the structural result logs
+    `shape=wow64-structural` and uses `warden_shape = 5`.
+- The config/site contract is unchanged (site format version stays `1`).
+  Plugin version bumped `0.2.0` -> `0.3.0` in
+  `plugins/deep_trace/src/deep_trace_version.h`; docs updated.
+
 ### 0.2.0 — 2026-12-27
 
 - Added the 64-bit `WowClient64` v0.9.2 site updates:

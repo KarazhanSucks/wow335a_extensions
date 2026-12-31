@@ -249,7 +249,7 @@ or ambiguous site disables only the feature that needs it:
 | `ClientServices::SetMessageHandler` | locates the connection cell (`s_currentConnection`) and the tail leaf that writes the handler/argument tables | signature unique; tail target in `.text`; leaf shape plain or MSVC bounded; decoded table/netstate offsets eight-aligned |
 | `ClientServices::Send2` | independent second guard on the same connection cell | signature unique; same connection global as `SetMessageHandler` |
 | Warden `0x02E6` registration | names the shipped receive stand-in in `.text` | every literal match checked; exactly one lea target executable and call target equal to `SetMessageHandler`; on the v0.9.2 rebuilds, where the literal is absent, a `WardenClient_Initialize` fallback finds the three opaque opcode constants, evaluates the fold to `0x2E6`, and confirms that call's target |
-| `WardenClient::Process` | Warden critical section and last-processed timestamp | four spellings (legacy Waystone/Wow64, MSVC `WowClient64`, v0.9.2-1958706b `v092a`, v0.9.2-8ce11531 `v092b`); critical-section and unlock loads agree; globals adjacent within `0x1000` in either order |
+| `WardenClient::Process` | Warden critical section and last-processed timestamp | four spellings (legacy Waystone/Wow64, MSVC `WowClient64`, v0.9.2-1958706b `v092a`, v0.9.2-8ce11531 `v092b`); when none matches, a structural pass anchors on the timestamp tail, bounds the function by its `.pdata` extent, validates the frame/`/GS` cookie/enter/tail/unlock body (`wow64-structural`), and requires exactly one candidate; critical-section and unlock loads agree; globals adjacent within `0x1000` in either order |
 | `AsyncFileReadWait` | async read single wait | three prologue spellings (Waystone frame130, Waystone frame20, MSVC `WowClient64`); total matches across spellings must be exactly one |
 | `AsyncFileReadWaitAll` | async read batch wait | five prologue spellings (old Waystone, new Waystone, Wow64, MSVC, MSVC v0.9.2-1958706b); total matches across spellings must be exactly one |
 
@@ -322,13 +322,13 @@ to both builds and covered by the single shared version in
 ## 8. Versioning
 
 `src/deep_trace_version.h` defines the shared plugin version
-(`DEEP_TRACE_VERSION_*`, currently `0.2.0`) and the config/site contract
+(`DEEP_TRACE_VERSION_*`, currently `0.3.0`) and the config/site contract
 version (`DEEP_TRACE_SITE_FORMAT_VERSION`, currently `1`). The banner is the
 first line of the log in both builds:
 
 ```text
-deep_trace: ---- deep_trace (deep_trace.dll) v0.2.0 ----
-deep_trace: ---- deep_trace (deep_trace_64.dll) v0.2.0 ----
+deep_trace: ---- deep_trace (deep_trace.dll) v0.3.0 ----
+deep_trace: ---- deep_trace (deep_trace_64.dll) v0.3.0 ----
 ```
 
 Versions and changes are recorded in [`CHANGELOG.md`](../../CHANGELOG.md);

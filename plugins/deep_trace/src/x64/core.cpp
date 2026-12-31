@@ -243,6 +243,93 @@ bool WardenGlobalsAdjacent(uintptr_t critsect, uintptr_t last_process_time,
     return true;
 }
 
+bool WardenProcessWow64Shaped(const uint8_t* fn, size_t fn_len,
+                              uintptr_t fn_va, size_t enter_off,
+                              size_t tail_off, uintptr_t* critsect,
+                              uintptr_t* last_process_time, const char** why) {
+    if (why) *why = "";
+    if (fn == nullptr || fn_len < 0x80 || fn_len > 0x800) {
+        if (why) *why = "the WardenProcess candidate is not a bounded function";
+        return false;
+    }
+    if (enter_off > 0x40 || enter_off + 14 > fn_len ||
+        tail_off <= enter_off || tail_off + 17 > fn_len ||
+        tail_off - enter_off > 0x40) {
+        if (why) *why = "the WardenProcess body markers are not inside one "
+                        "bounded function";
+        return false;
+    }
+    // lea rcx,[critsect]; call qword ptr [EnterCriticalSection]
+    if (!(fn[enter_off] == 0x48 && fn[enter_off + 1] == 0x8D &&
+          fn[enter_off + 2] == 0x0D && fn[enter_off + 7] == 0xFF &&
+          fn[enter_off + 8] == 0x15)) {
+        if (why) *why = "no critical-section enter block before the "
+                        "timestamp call";
+        return false;
+    }
+    // call <time>; mov [lastProcessTime], eax; mov ecx, [prev]
+    if (!(fn[tail_off] == 0xE8 && fn[tail_off + 5] == 0x89 &&
+          fn[tail_off + 6] == 0x05 && fn[tail_off + 11] == 0x8B &&
+          fn[tail_off + 12] == 0x0D)) {
+        if (why) *why = "the timestamp call/store/load tail is not the "
+                        "verified shape";
+        return false;
+    }
+    // `sub rsp, imm32` frame within the first 16 bytes, at least 0x80.
+    bool frame_ok = false;
+    for (size_t i = 0; i + 7 <= 0x10 && i + 7 <= fn_len; ++i) {
+        if (fn[i] == 0x48 && fn[i + 1] == 0x81 && fn[i + 2] == 0xEC) {
+            uint32_t frame = 0;
+            std::memcpy(&frame, fn + i + 3, sizeof frame);
+            frame_ok = frame >= 0x80 && frame <= 0x2000;
+            break;
+        }
+    }
+    if (!frame_ok) {
+        if (why) *why = "the WardenProcess prologue has no checked-frame "
+                        "sub rsp";
+        return false;
+    }
+    // /GS cookie: `xor rax, rsp` between the frame and the enter block.
+    bool cookie = false;
+    for (size_t i = 0; i + 3 <= enter_off; ++i) {
+        if (fn[i] == 0x48 && fn[i + 1] == 0x33 && fn[i + 2] == 0xC4) {
+            cookie = true;
+            break;
+        }
+    }
+    if (!cookie) {
+        if (why) *why = "the WardenProcess prologue has no /GS cookie check";
+        return false;
+    }
+    int32_t cs_disp = 0;
+    int32_t lpt_disp = 0;
+    std::memcpy(&cs_disp, fn + enter_off + 3, sizeof cs_disp);
+    std::memcpy(&lpt_disp, fn + tail_off + 7, sizeof lpt_disp);
+    const uintptr_t cs = fn_va + enter_off + 7 + cs_disp;
+    const uintptr_t lpt = fn_va + tail_off + 11 + lpt_disp;
+    // The unlock path reloads the same critical section in the function body.
+    bool second = false;
+    for (size_t i = enter_off + 1; i + 7 <= fn_len; ++i) {
+        if (fn[i] == 0x48 && fn[i + 1] == 0x8D && fn[i + 2] == 0x0D) {
+            int32_t disp = 0;
+            std::memcpy(&disp, fn + i + 3, sizeof disp);
+            if (fn_va + i + 7 + disp == cs) {
+                second = true;
+                break;
+            }
+        }
+    }
+    if (!second) {
+        if (why) *why = "the WardenProcess body never reloads the same "
+                        "critical section";
+        return false;
+    }
+    *critsect = cs;
+    *last_process_time = lpt;
+    return true;
+}
+
 }  // namespace sitechecks
 
 }  // namespace deeptrace

@@ -67,8 +67,9 @@ struct Sites {
     uintptr_t warden_critsect = 0;
     uintptr_t warden_last_process_time = 0;
     // 1 = legacy Waystone/Wow64 body, 2 = MSVC WowClient64 body (IAT calls,
-    // extra safety-gate logic before the leave), 3 = v0.9.2-1958706b
-    // (v092a), 4 = v0.9.2-8ce11531 (v092b).
+    // extra safety-gate logic before the leave); the per-release MSVC
+    // spellings are 3 (v092a) and 4 (v092b); 5 = the structural WowClient64
+    // body (WardenProcessWow64Shaped over the .pdata bounds).
     uint32_t warden_shape = 0;
 
     // Optional async file-read wait tracing sites (main-image functions used

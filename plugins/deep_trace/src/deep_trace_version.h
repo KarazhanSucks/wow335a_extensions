@@ -22,9 +22,9 @@
 #define DEEP_TRACE_VERSION_H
 
 #define DEEP_TRACE_VERSION_MAJOR 0
-#define DEEP_TRACE_VERSION_MINOR 2
+#define DEEP_TRACE_VERSION_MINOR 3
 #define DEEP_TRACE_VERSION_PATCH 0
-#define DEEP_TRACE_VERSION_STRING "0.2.0"
+#define DEEP_TRACE_VERSION_STRING "0.3.0"
 
 // Version of the config/site contract this plugin understands: the 20
 // [deep_trace] keys and their defaults/clamps, the handler-table and Warden

@@ -96,6 +96,29 @@ bool DeriveNetstateOffset(uint32_t handler_off, uint32_t& netstate_off,
 bool WardenGlobalsAdjacent(uintptr_t critsect, uintptr_t last_process_time,
                            const char** why);
 
+// WowClient64's WardenClient::Process (the polling function the sampler reads
+// the two globals from) kept the same body across releases while its prologue
+// and frame moved with the compiler: v0.9.2 saves rbx+rdi in a 0xa0 frame,
+// the mid v0.9.2 builds push rbx in a 0xa0 frame, v0.9.3 saves five registers
+// in a 0xb0 frame, and early v0.9.1 has no safety-gate guard between the lock
+// and the timestamp call.  This validates the invariant body against one
+// `.pdata`-bounded function `[fn, fn + fn_len)` at runtime address `fn_va`:
+//
+//   [prologue within 0x40 bytes of the lea: `sub rsp, imm32` frame >= 0x80
+//    and a `xor rax, rsp` /GS cookie]
+//   lea rcx,[critsect]; call qword ptr [EnterCriticalSection]
+//   [optional safety-gate guard]
+//   call <OsGetAsyncTimeMs>; mov [lastProcessTime], eax; mov ecx, [prev]
+//   ...; lea rcx,[critsect]   (the unlock path reloads the same address)
+//
+// `enter_off` and `tail_off` are the offsets of the lea and of the timestamp
+// call inside fn.  On success writes the two global addresses; the caller
+// still applies WardenGlobalsAdjacent and its image/writable checks.
+bool WardenProcessWow64Shaped(const uint8_t* fn, size_t fn_len,
+                              uintptr_t fn_va, size_t enter_off,
+                              size_t tail_off, uintptr_t* critsect,
+                              uintptr_t* last_process_time, const char** why);
+
 }  // namespace sitechecks
 
 }  // namespace deeptrace

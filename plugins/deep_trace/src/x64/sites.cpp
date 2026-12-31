@@ -135,6 +135,18 @@ constexpr size_t kWardenV092aLastProcessTime = 0x4C;
 constexpr size_t kWardenV092bLastProcessTime = 0x4D;
 constexpr size_t kWardenV092LeaveWindow = 0x200;
 
+// The WowClient64 polling function's invariant body tail:
+//   E8 <OsGetAsyncTimeMs>; 89 05 <lastProcessTime>; 8B 0D <prev>
+// The prologue, frame size and the optional safety-gate guard between the
+// critical-section lock and the timestamp call have all been re-spelled by
+// the compiler (early v0.9.1 has no guard at all; v0.9.3 moves to a 0xb0
+// frame with five saved registers).  The function is anchored on this tail
+// and validated structurally by WardenProcessWow64Shaped over its .pdata
+// bounds (see FindWardenProcessWow64).
+constexpr char kWardenWow64TailSig[] =
+    "E8 ?? ?? ?? ?? 89 05 ?? ?? ?? ?? 8B 0D ?? ?? ?? ??";
+constexpr size_t kWardenWow64EnterLookback = 0x40;
+
 // v0.9.2 WardenClient_Initialize: the function that registers the Warden
 // opcodes.  On v0.9.2 the 0x2E6 registration (and the 0x4B8/0x2E9 ones) sit
 // inside it, and the opcode is folded from three opaque constants stored as
@@ -232,6 +244,70 @@ uint8_t* RipTargetStoreDword(uint8_t* opcode) {
     int32_t disp = 0;
     std::memcpy(&disp, opcode + 2, sizeof disp);
     return opcode + 6 + disp;
+}
+
+uint32_t ReadU16(const uint8_t* p) {
+    uint16_t v = 0;
+    std::memcpy(&v, p, sizeof v);
+    return v;
+}
+
+uint32_t ReadU32(const uint8_t* p) {
+    uint32_t v = 0;
+    std::memcpy(&v, p, sizeof v);
+    return v;
+}
+
+// The PE exception table (.pdata, data directory 3): the [begin, end) RVAs
+// of the function that contains `rva`, from the main module's sorted
+// RuntimeFunction entries.  Returns false when the headers or table are
+// malformed or no entry contains `rva`.
+bool PdataFunctionRange(const Sites& sites, uint32_t rva, uint32_t* begin_out,
+                        uint32_t* end_out) {
+    const uintptr_t base = sites.module_base;
+    if (base == 0 || sites.module_end <= base + 0x40) return false;
+    const size_t image_size =
+        static_cast<size_t>(sites.module_end - base);
+    const uint8_t* const image = reinterpret_cast<const uint8_t*>(base);
+    const uint32_t lfanew = ReadU32(image + 0x3C);
+    if (lfanew < 0x40 || lfanew + 24 > image_size) return false;
+    const uint8_t* const nt = image + lfanew;
+    if (!(nt[0] == 'P' && nt[1] == 'E' && nt[2] == 0 && nt[3] == 0)) {
+        return false;
+    }
+    if (ReadU16(nt + 4) != 0x8664) return false;
+    const uint32_t opt_size = ReadU16(nt + 20);
+    if (opt_size < 112 + 32 || lfanew + 24 + opt_size > image_size) {
+        return false;
+    }
+    const uint8_t* const opt = nt + 24;
+    if (ReadU16(opt) != 0x20B) return false;
+    const uint32_t exc_rva = ReadU32(opt + 112 + 3 * 8);
+    const uint32_t exc_size = ReadU32(opt + 112 + 3 * 8 + 4);
+    if (exc_rva == 0 || exc_size < 12 ||
+        static_cast<uint64_t>(exc_rva) + exc_size > image_size) {
+        return false;
+    }
+    const size_t count = exc_size / 12;
+    const uint8_t* const table = image + exc_rva;
+    size_t lo = 0;
+    size_t hi = count;
+    while (lo < hi) {
+        const size_t mid = lo + (hi - lo) / 2;
+        const uint8_t* const entry = table + mid * 12;
+        const uint32_t begin = ReadU32(entry);
+        const uint32_t end = ReadU32(entry + 4);
+        if (rva < begin) {
+            hi = mid;
+        } else if (rva >= end) {
+            lo = mid + 1;
+        } else {
+            *begin_out = begin;
+            *end_out = end;
+            return true;
+        }
+    }
+    return false;
 }
 
 bool InText(const Sites& sites, const void* p, size_t n) {
@@ -604,6 +680,100 @@ bool ResolveAsyncWaitAll(Sites& sites, Logger& logger) {
     return true;
 }
 
+// The WowClient64 WardenClient::Process structural pass used when none of the
+// measured spellings matched.  Scans for the timestamp tail, walks back to
+// the critical-section enter block, bounds the function by .pdata and hands
+// the body to the pure validator.  Requires exactly one candidate function.
+bool FindWardenProcessWow64(const Sites& sites, Logger& logger,
+                            uint8_t** site_out, uintptr_t* critsect_out,
+                            uintptr_t* last_process_out) {
+    pattern::Signature tail_sig;
+    if (!pattern::Compile(kWardenWow64TailSig, tail_sig)) {
+        LogDisabled(logger, "WardenProcess",
+                    "the WowClient64 WardenProcess body signature failed to "
+                    "compile");
+        return false;
+    }
+    const std::vector<size_t> tails =
+        pattern::Scan(sites.text_base, sites.text_size, tail_sig);
+    size_t matches = 0;
+    const char* last_why = "";
+    uint8_t* chosen = nullptr;
+    uintptr_t chosen_cs = 0;
+    uintptr_t chosen_lpt = 0;
+    for (size_t toff : tails) {
+        uint8_t* const tail = sites.text_base + toff;
+        uint8_t* enter = nullptr;
+        for (size_t back = 1; back <= kWardenWow64EnterLookback; ++back) {
+            if (toff < back) break;
+            uint8_t* const p = tail - back;
+            if (p[0] == 0x48 && p[1] == 0x8D && p[2] == 0x0D &&
+                p[7] == 0xFF && p[8] == 0x15) {
+                enter = p;
+                break;
+            }
+        }
+        if (enter == nullptr) continue;
+        const uint32_t rva = static_cast<uint32_t>(
+            reinterpret_cast<uintptr_t>(enter) - sites.module_base);
+        uint32_t fn_begin = 0;
+        uint32_t fn_end = 0;
+        if (!PdataFunctionRange(sites, rva, &fn_begin, &fn_end)) continue;
+        if (fn_end <= fn_begin) continue;
+        uint8_t* const fn =
+            reinterpret_cast<uint8_t*>(sites.module_base + fn_begin);
+        const size_t fn_len = fn_end - fn_begin;
+        if (!InText(sites, fn, fn_len)) continue;
+        const size_t enter_off = static_cast<size_t>(enter - fn);
+        const size_t tail_off = static_cast<size_t>(tail - fn);
+        uintptr_t cs = 0;
+        uintptr_t lpt = 0;
+        const char* why = "";
+        if (!sitechecks::WardenProcessWow64Shaped(
+                fn, fn_len, sites.module_base + fn_begin, enter_off, tail_off,
+                &cs, &lpt, &why)) {
+            if (why != nullptr && why[0] != '\0') last_why = why;
+            continue;
+        }
+        if (!InImage(sites, reinterpret_cast<const void*>(cs), 8) ||
+            !InImage(sites, reinterpret_cast<const void*>(lpt), 4)) {
+            last_why = "the decoded Warden globals are outside the image";
+            continue;
+        }
+        ++matches;
+        if (matches == 1) {
+            chosen = fn;
+            chosen_cs = cs;
+            chosen_lpt = lpt;
+        } else if (chosen != fn) {
+            matches = 2;
+            break;
+        }
+    }
+    if (matches == 1 && chosen != nullptr) {
+        *site_out = chosen;
+        *critsect_out = chosen_cs;
+        *last_process_out = chosen_lpt;
+        return true;
+    }
+    if (matches > 1) {
+        LogDisabled(logger, "WardenProcess",
+                    "WardenClient::Process is ambiguous (" +
+                        std::to_string(matches) +
+                        " structural matches); refusing");
+    } else {
+        std::string why = "no measured spelling matched (4 spellings) and no "
+                          "WowClient64 body matched structurally";
+        if (last_why != nullptr && last_why[0] != '\0') {
+            why += " (";
+            why += last_why;
+            why += ")";
+        }
+        LogDisabled(logger, "WardenProcess", why);
+    }
+    return false;
+}
+
 struct WardenProcessSpelling {
     const char* signature;
     size_t critsect_first;
@@ -644,80 +814,93 @@ bool ResolveWardenProcess(Sites& sites, Logger& logger) {
         }
         total += hits.size();
     }
+    uintptr_t critsect = 0;
+    uintptr_t last_process_time = 0;
+    const char* shape = nullptr;
     if (total == 0) {
-        LogDisabled(logger, "WardenProcess",
-                    "no measured spelling matched (" + std::to_string(kCount) +
-                        " spellings)");
-        return false;
-    }
-    if (total > 1) {
-        LogDisabled(logger, "WardenProcess",
-                    "WardenClient::Process is ambiguous (" +
-                        std::to_string(total) + " matches across " +
-                        std::to_string(kCount) + " spellings); refusing");
-        return false;
-    }
-
-    const WardenProcessSpelling& spelling = kWardenProcessSpellings[variant];
-    uint8_t* const first =
-        pattern::RipTarget(site + spelling.critsect_first,
-                           pattern::kRipDispLast);
-    if (spelling.leave_window == 0) {
-        uint8_t* const second = pattern::RipTarget(
-            site + kWardenCritsectSecond, pattern::kRipDispLast);
-        if (first != second) {
-            LogDisabled(logger, "WardenProcess",
-                        "the two critical-section loads disagree");
+        // No measured spelling matched: the WowClient64 body is validated
+        // structurally over its .pdata bounds (see FindWardenProcessWow64).
+        if (!FindWardenProcessWow64(sites, logger, &site, &critsect,
+                                    &last_process_time)) {
             return false;
         }
+        shape = "wow64-structural";
     } else {
-        // WowClient64 bodies: the unlock path reloads the same critical
-        // section into rcx later in the function.  The body between the
-        // timestamp store and the unlock varies, so scan the measured window
-        // for a second `48 8D 0D disp32` targeting the first lea's address.
-        const uintptr_t begin = reinterpret_cast<uintptr_t>(sites.text_base);
-        const uintptr_t at = reinterpret_cast<uintptr_t>(site);
-        const size_t available =
-            (at >= begin && at < begin + sites.text_size)
-                ? static_cast<size_t>(begin + sites.text_size - at)
-                : 0;
-        const size_t window = available < spelling.leave_window
-                                  ? available
-                                  : spelling.leave_window;
-        bool second_seen = false;
-        for (size_t i = 8; i + 7 <= window; ++i) {
-            if (site[i] == 0x48 && site[i + 1] == 0x8D &&
-                site[i + 2] == 0x0D) {
-                int32_t disp = 0;
-                std::memcpy(&disp, site + i + 3, sizeof disp);
-                uint8_t* const target = site + i + 7 + disp;
-                if (target == first) {
-                    second_seen = true;
-                    break;
+        if (total > 1) {
+            LogDisabled(logger, "WardenProcess",
+                        "WardenClient::Process is ambiguous (" +
+                            std::to_string(total) + " matches across " +
+                            std::to_string(kCount) + " spellings); refusing");
+            return false;
+        }
+        const WardenProcessSpelling& spelling =
+            kWardenProcessSpellings[variant];
+        uint8_t* const first = pattern::RipTarget(
+            site + spelling.critsect_first, pattern::kRipDispLast);
+        if (spelling.leave_window == 0) {
+            uint8_t* const second = pattern::RipTarget(
+                site + kWardenCritsectSecond, pattern::kRipDispLast);
+            if (first != second) {
+                LogDisabled(logger, "WardenProcess",
+                            "the two critical-section loads disagree");
+                return false;
+            }
+        } else {
+            // WowClient64 bodies: the unlock path reloads the same critical
+            // section into rcx later in the function.  The body between the
+            // timestamp store and the unlock varies, so scan the measured
+            // window for a second `48 8D 0D disp32` targeting the first lea's
+            // address.
+            const uintptr_t begin =
+                reinterpret_cast<uintptr_t>(sites.text_base);
+            const uintptr_t at = reinterpret_cast<uintptr_t>(site);
+            const size_t available =
+                (at >= begin && at < begin + sites.text_size)
+                    ? static_cast<size_t>(begin + sites.text_size - at)
+                    : 0;
+            const size_t window = available < spelling.leave_window
+                                      ? available
+                                      : spelling.leave_window;
+            bool second_seen = false;
+            for (size_t i = 8; i + 7 <= window; ++i) {
+                if (site[i] == 0x48 && site[i + 1] == 0x8D &&
+                    site[i + 2] == 0x0D) {
+                    int32_t disp = 0;
+                    std::memcpy(&disp, site + i + 3, sizeof disp);
+                    uint8_t* const target = site + i + 7 + disp;
+                    if (target == first) {
+                        second_seen = true;
+                        break;
+                    }
                 }
             }
+            if (!second_seen) {
+                char why[128];
+                std::snprintf(why, sizeof why,
+                              "the %s body has no second critical-section "
+                              "load inside its first 0x%zX bytes",
+                              spelling.shape, spelling.leave_window);
+                LogDisabled(logger, "WardenProcess", why);
+                return false;
+            }
         }
-        if (!second_seen) {
-            char why[128];
-            std::snprintf(why, sizeof why,
-                          "the %s body has no second critical-section "
-                          "load inside its first 0x%zX bytes",
-                          spelling.shape, spelling.leave_window);
-            LogDisabled(logger, "WardenProcess", why);
-            return false;
-        }
+        critsect = reinterpret_cast<uintptr_t>(first);
+        last_process_time = reinterpret_cast<uintptr_t>(
+            RipTargetStoreDword(site + spelling.last_process_time));
+        shape = spelling.shape;
     }
-    uint8_t* const last_process =
-        RipTargetStoreDword(site + spelling.last_process_time);
 
-    const uintptr_t critsect = reinterpret_cast<uintptr_t>(first);
-    const uintptr_t last_process_time = reinterpret_cast<uintptr_t>(last_process);
+    const uintptr_t critsect_addr = critsect;
+    const uintptr_t last_process_addr = last_process_time;
+    uint8_t* const first = reinterpret_cast<uint8_t*>(critsect_addr);
+    uint8_t* const last_process = reinterpret_cast<uint8_t*>(last_process_addr);
     const char* why = "";
-    if (!sitechecks::WardenGlobalsAdjacent(critsect, last_process_time, &why)) {
+    if (!sitechecks::WardenGlobalsAdjacent(critsect_addr, last_process_addr,
+                                           &why)) {
         LogDisabled(logger, "WardenProcess", why);
         return false;
     }
-    if ((critsect % 8) != 0 || (last_process_time % 4) != 0) {
+    if ((critsect_addr % 8) != 0 || (last_process_addr % 4) != 0) {
         LogDisabled(logger, "WardenProcess",
                     "the decoded Warden globals are not naturally aligned");
         return false;
@@ -730,13 +913,13 @@ bool ResolveWardenProcess(Sites& sites, Logger& logger) {
     }
 
     sites.warden_process = site;
-    sites.warden_critsect = critsect;
-    sites.warden_last_process_time = last_process_time;
-    sites.warden_shape = static_cast<uint32_t>(variant + 1);
+    sites.warden_critsect = critsect_addr;
+    sites.warden_last_process_time = last_process_addr;
+    sites.warden_shape = total == 0 ? 5 : static_cast<uint32_t>(variant + 1);
     LogRva(logger, sites, "WardenProcess", site,
-           "critsect=" + Hex(critsect) +
-               " lastProcessTime=" + Hex(last_process_time) +
-               " shape=" + spelling.shape);
+           "critsect=" + Hex(critsect_addr) +
+               " lastProcessTime=" + Hex(last_process_addr) +
+               " shape=" + shape);
     return true;
 }
 

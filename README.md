@@ -12,6 +12,11 @@ The 64-bit clients are referenced from their public projects:
 - [`satypardus/wowdecomp`](https://github.com/satypardus/wowdecomp) — the
   64-bit client decompilation reference.
 
+> **Note:** the 64-bit `awesome_wotlk` port (`awesome_wotlk_64.dll`,
+> `0.38.1-dev`) is **obsolete for the released `WowClient64` executables**
+> from `suprepupre/64-Releases` — do not load it on those builds. It remains
+> in the x64 overlay for the other 64-bit client target only.
+
 ## Repository layout
 
 ```text
@@ -69,7 +74,7 @@ or via CI (`.github/workflows/build.yml`, Linux MinGW and uploads artifacts).
 | [`plugins/deep_trace`](plugins/deep_trace/README.md) | 3.3.5a x86 (stock) and x64 (Waystone, WowClient64) — **both architectures** | `deep_trace.dll` + `deep_trace.ini` (x86); `deep_trace_64.dll` + `deep_trace_64.ini` (x64) | MinGW-w64 i686 + x86_64 + `make` |
 | [`plugins/crash_log`](plugins/crash_log/README.md) | 3.3.5a x86 (stock) and x64 (Waystone, WowClient64) — **both architectures** | `crash_log.dll` + `crash_log.ini` (x86); `crash_log_64.dll` + `crash_log_64.ini` (x64) | MinGW-w64 i686 + x86_64 + `make` |
 | [`plugins/wow_sqlite`](plugins/wow_sqlite/README.md) | 3.3.5a x86 (stock) and x64 (Waystone, WowClient64) — **both architectures** | `wow_sqlite.dll` + `wow_sqlite.ini` (x86); `wow_sqlite_64.dll` + `wow_sqlite_64.ini` (x64); `LibSQLite-1.0.lua` | MinGW-w64 i686 + x86_64 + `make` |
-| [`plugins/awesome_wotlk`](plugins/awesome_wotlk/README.md) | 3.3.5a x64 (Waystone, WowClient64) — **64-bit only**, under development (`0.38.1-dev`, based on AwesomeWotLK v38) | `awesome_wotlk_64.dll`, `libSkiaSharp.dll`, `addons/AwesomeCVar`, `addons/Flash` | MinGW-w64 x86_64 + `make` |
+| [`plugins/awesome_wotlk`](plugins/awesome_wotlk/README.md) | 3.3.5a x64 (Waystone, WowClient64) — **64-bit only**, under development (`0.38.1-dev`, based on AwesomeWotLK v38) and **obsolete for the released `WowClient64` executables** (do not load there) | `awesome_wotlk_64.dll`, `libSkiaSharp.dll`, `addons/AwesomeCVar`, `addons/Flash` | MinGW-w64 x86_64 + `make` |
 
 Build a plugin locally:
 
@@ -109,7 +114,9 @@ manifests already list the first-party plugins for their architecture:
 `deep_trace = plugins\deep_trace_64.dll`,
 `crash_log = plugins\crash_log_64.dll`,
 `wow_sqlite = plugins\wow_sqlite_64.dll` and
-`awesome_wotlk = plugins\awesome_wotlk_64.dll`; `plugins.ini` has
+`awesome_wotlk = plugins\awesome_wotlk_64.dll` (leave `awesome_wotlk`
+disabled on the released `WowClient64` executables — see the note above);
+`plugins.ini` has
 `deep_trace = plugins\deep_trace.dll`,
 `crash_log = plugins\crash_log.dll` and
 `wow_sqlite = plugins\wow_sqlite.dll`. Edit the manifest to enable or

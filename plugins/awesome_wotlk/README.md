@@ -1,5 +1,9 @@
 # awesome_wotlk — AwesomeWotLK quality-of-life and Lua API plugin (x64 / 64-bit only)
 
+> **Status: obsolete for the released `WowClient64` executables**
+> (suprepupre/64-Releases) — do not load `awesome_wotlk_64.dll` on those
+> builds; it remains for the other 64-bit client target only.
+>
 > **Status: under development (pre-release, version `0.38.1-dev`).**
 > This is the 64-bit port of the 32-bit [AwesomeWotLK](https://github.com/noname08662/awesome_wotlk)
 > mod (upstream mod version **38**, tag `v38`). Features are being ported and

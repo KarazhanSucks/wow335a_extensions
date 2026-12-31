@@ -13,8 +13,12 @@ line of its own log (`dll_loader.log` / `dll_loader_64.log` /
 
 ## awesome_wotlk (64-bit plugin)
 
-### 0.38.1-dev (under development) — 2026-12-27
+### 0.38.1-dev (under development) — 2026-12-31
 
+- Documented that the 64-bit port is obsolete for the released
+  `WowClient64` executables from suprepupre/64-Releases: do not load
+  `awesome_wotlk_64.dll` on those builds; the plugin remains for the other
+  64-bit client target only. No code or version change.
 - Applied the immediate MSDF hardening from the upstream v38 -> v40 delta
   audit: zero-initialise the `WIN32_MEMORY_RANGE_ENTRY` array in
   `MSDFManager::PrefetchGlyphs` (`ranges{}`), matching upstream v39's fix so

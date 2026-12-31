@@ -6,6 +6,10 @@ upstream 32-bit project is
 [noname08662/awesome_wotlk](https://github.com/noname08662/awesome_wotlk).
 This port is based on upstream mod version **38** (tag `v38`).
 
+> **Status: obsolete for the released `WowClient64` executables**
+> (suprepupre/64-Releases): do not load `awesome_wotlk_64.dll` on those
+> builds. The plugin remains for the other 64-bit client target only.
+>
 > **Status: under development.** Plugin version `0.38.1-dev` is a pre-release.
 > The Lua bridge, version handshake and a growing set of feature groups work;
 > some upstream subsystems are still being translated or wired to the client.

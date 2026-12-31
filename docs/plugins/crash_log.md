@@ -217,7 +217,10 @@ converge on it), `SFileReadFile`, and `CreateFileA`/`CreateFileW`. API hooks
 prefer an inline patch through `hook64` (with `InstallQuiesced` suspending
 other threads around the check and write, publishing the trampoline before
 the entry jump) and fall back to patching loaded modules' IAT slots if the
-inline prologue cannot be proven. The hook engine also takes a per-process
+inline prologue cannot be proven. The IAT fallback publishes the original
+implementation before it patches the first slot (clearing it again only when
+no slot was patched), so a thread calling through a slot patched early in the
+walk never enters the detour with a null original. The hook engine also takes a per-process
 install mutex, validates any existing `E9`/`EB` target as committed
 executable memory before chaining, and flushes the instruction cache after
 every write. The text report uses `CONTEXT64` registers, RIP-relative fault
@@ -286,13 +289,13 @@ applied to both and covered by `src/crash_log_version.h`.
 ## 8. Versioning
 
 `src/crash_log_version.h` defines the shared plugin version
-(`CRASH_LOG_VERSION_*`, currently `0.2.0`) and the config/site contract
+(`CRASH_LOG_VERSION_*`, currently `0.2.1`) and the config/site contract
 version (`CRASH_LOG_SITE_FORMAT_VERSION`, currently `1`). The banner is the
 first line of the session log in both builds:
 
 ```text
-[+     0 ms] [t=  36] crash_log: ---- crash_log (crash_log.dll) v0.2.0 ----
-[+     0 ms] [t=  36] crash_log: ---- crash_log (crash_log_64.dll) v0.2.0 ----
+[+     0 ms] [t=  36] crash_log: ---- crash_log (crash_log.dll) v0.2.1 ----
+[+     0 ms] [t=  36] crash_log: ---- crash_log (crash_log_64.dll) v0.2.1 ----
 ```
 
 Versions and changes are recorded in [`CHANGELOG.md`](../../CHANGELOG.md);

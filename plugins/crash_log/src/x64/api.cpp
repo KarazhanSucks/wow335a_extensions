@@ -333,6 +333,19 @@ int InstallOnIat(const char* exportName, void* detour, void** original,
         return 0;
     }
 
+    // Publish the original before the first slot is patched.  The walk below
+    // patches slots one module at a time and returns only after the last one;
+    // a thread calling through a slot patched early enters the detour while
+    // the walk is still running, and the detour calls *original.  Storing it
+    // after the walk (as the first version did) leaves a window in which that
+    // call lands on a null pointer: ~1 ms with the host test's modules, tens
+    // of milliseconds in a client loading dozens of plugins and system
+    // modules, and the 2026-12-31 live crashes on v0.9.3-e16c04a0 hit it on
+    // CreateFileA (the loader's slot, mid-walk) and CreateFileW (the first
+    // game open, entering the detour before the walk's store).  Hook::Attach
+    // publishes its trampoline before writing the jump for the same reason.
+    if (original) *original = implementation;
+
     const HMODULE self = SelfModule();
     const HMODULE ntdll = GetModuleHandleA("ntdll.dll");
     int patched = 0;
@@ -353,12 +366,14 @@ int InstallOnIat(const char* exportName, void* detour, void** original,
     CloseHandle(snap);
 
     if (patched == 0) {
+        // Nothing was redirected, so the published original is unreachable;
+        // clear it again so a caller that inspects it on failure still sees
+        // the documented null.
         if (original) *original = nullptr;
         error = std::string("no loaded module imports ") + exportName +
                 " from the address this process resolved";
         return 0;
     }
-    if (original) *original = implementation;
     return patched;
 }
 

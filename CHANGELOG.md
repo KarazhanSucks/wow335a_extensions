@@ -179,6 +179,21 @@ line of its own log (`dll_loader.log` / `dll_loader_64.log` /
 
 ## crash_log (dual-arch plugin)
 
+### 0.2.1 — 2026-12-31
+
+- Fixed the 64-bit IAT fallback publication order: `InstallOnIat` patched
+  import slots during the module walk and stored `*original` only afterwards,
+  so a thread calling through a slot patched early entered the detour with a
+  null original (a live `WowClient64` v0.9.3-e16c04a0 crash in the
+  `CreateFileA`/`CreateFileW` hooks). The original implementation is now
+  published before the first slot is patched and cleared again only when no
+  slot was patched (`patched == 0`), matching the contract in `api.h` and
+  `Hook::Attach`'s publish-before-jump order. The inline path already
+  published its trampoline before the entry jump and is unchanged.
+- Plugin version bumped `0.2.0` -> `0.2.1` in
+  `plugins/crash_log/src/crash_log_version.h` (PATCH: fix with no contract
+  change; site format stays `1`); docs updated.
+
 ### 0.2.0 — 2026-12-27
 
 - Added the 64-bit `WowClient64` v0.9.2 site spellings:

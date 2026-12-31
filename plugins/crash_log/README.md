@@ -7,7 +7,11 @@ exception filter chain is preserved, no packet is sent and no foreign code is
 injected.
 
 > Full implementation reference: [`../../docs/plugins/crash_log.md`](../../docs/plugins/crash_log.md).
-> Current plugin version: **0.2.0** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
+> Current plugin version: **0.2.1** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
+>
+> The 64-bit IAT fallback publishes the original implementation before it
+> patches the first import slot, so a thread calling through a slot patched
+> early in the module walk never enters the detour with a null original.
 
 ## Deliverables
 
@@ -85,12 +89,12 @@ only for a short diagnostic run.
 
 ## Versioning
 
-Both builds share `src/crash_log_version.h` (`0.2.0`, config/site format `1`).
+Both builds share `src/crash_log_version.h` (`0.2.1`, config/site format `1`).
 The version is printed in the first line of the session log:
 
 ```text
-[+     0 ms] [t=  36] crash_log: ---- crash_log (crash_log.dll) v0.2.0 ----
-[+     0 ms] [t=  36] crash_log: ---- crash_log (crash_log_64.dll) v0.2.0 ----
+[+     0 ms] [t=  36] crash_log: ---- crash_log (crash_log.dll) v0.2.1 ----
+[+     0 ms] [t=  36] crash_log: ---- crash_log (crash_log_64.dll) v0.2.1 ----
 ```
 
 Changes are recorded in [`../../CHANGELOG.md`](../../CHANGELOG.md).

@@ -171,8 +171,9 @@ Current plugins:
   library on its SavedVariables fallback. Reference:
   [`plugins/wow_sqlite.md`](plugins/wow_sqlite.md).
 - `plugins/awesome_wotlk/` — **64-bit only** (`bin/x64/awesome_wotlk_64.dll`
-  + `libSkiaSharp.dll` + `addons/AwesomeCVar`, `addons/Flash`), **under
-  development** (`0.38.1-dev`, based on upstream AwesomeWotLK v38). Lua API,
+  + `awesome_wotlk_64.ini` + `libSkiaSharp.dll` + `addons/AwesomeCVar`,
+  `addons/Flash`), **under development** (`0.38.2-dev`, based on upstream
+  AwesomeWotLK v38). Lua API,
   nameplate, camera/capture, voice/TTS and MSDF font extensions ported to the
   64-bit clients: a Lua bridge over the client's `Register` path, an x64
   detour/trampoline hook layer, signature- and structure-verified client
@@ -188,6 +189,16 @@ the first line of the plugin's own log (`global_wtf_64.log` /
 `deep_trace_64.log` / `crash_logs\session_*.log` /
 `crash_logs_64\session_*.log` / `wow_sqlite.log` / `wow_sqlite_64.log` /
 `awesome_wotlk_64.log`) and recorded in `CHANGELOG.md`.
+
+Every loader and plugin writes its log under `Logs\Plugins\` beside the
+client executable by default, prefixed with a shared session stamp
+(`<stamp>_<log name>`, the client process creation time in local time,
+`YYYYMMDD_HHMMSS`, so one run shares one prefix and two sessions never share
+a file). Each component carries an identical copy of the rule as
+`src/common/log_paths.h` (namespace `wslogpath`) so its directory stays
+self-contained; the x64 loader's `[log]` section and each plugin's ini take
+`LogFolder=` (relative to the executable's folder, or absolute; default
+`Logs\Plugins`) and `DateTime=1|0` (`0` writes the plain file name).
 
 ### Deployment
 
@@ -264,7 +275,13 @@ Rules that keep this simple:
   together; users edit the list to remove plugins they do not want or to add
   their own. Auto-generated manifests are out of scope for now.
 - **`dist/`, `bin/` and logs are git-ignored.** They are build/staging
-  output, never committed.
+  output, never committed. At run time the logs land in the game folder's
+  `Logs\Plugins\` (per session with `DateTime=1`), not in the repository.
+- **Logging goes through each component's `src/common/log_paths.h`.** Relative
+  `LogFolder` values resolve against the client executable's folder, the
+  default is `Logs\Plugins`, and the session stamp comes from the process
+  creation time so the loader and every plugin agree on it without talking to
+  each other.
 - Release zips, when cut, are named
   `wow335a_extensions-<arch>-<loader-version>.zip` and contain the
   `dist/<arch>/` tree at the archive root (so extracting into the game
@@ -286,7 +303,8 @@ Rules that keep this simple:
   (`dll_loader.log` / `dll_loader_64.log` / `global_wtf_64.log` /
   `mail_fix_64.log` / `billy_fixes_64.log` / `deep_trace.log` /
   `deep_trace_64.log` / `crash_logs\session_*.log` /
-  `crash_logs_64\session_*.log` / `wow_sqlite.log` / `wow_sqlite_64.log`) and
+  `crash_logs_64\session_*.log` / `wow_sqlite.log` / `wow_sqlite_64.log`),
+  all under `Logs\Plugins\` with the shared session stamp by default, and
   recorded in `CHANGELOG.md`.
 
 ### Examples

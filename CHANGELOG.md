@@ -5,11 +5,12 @@ component is versioned independently: the x86 loader's version lives in
 `loaders/x86/src/common/loader_version.h`, the x64 loader's version in
 `loaders/x64/src/common/loader_version.h` and each plugin's version in
 `plugins/<name>/src/<name>_version.h`. Each is logged at startup in the first
-line of its own log (`dll_loader.log` / `dll_loader_64.log` /
-`global_wtf_64.log` / `mail_fix_64.log` / `billy_fixes_64.log` /
-`deep_trace.log` / `deep_trace_64.log` / `crash_logs\session_*.log` /
-`crash_logs_64\session_*.log` / `wow_sqlite.log` / `wow_sqlite_64.log` /
-`awesome_wotlk_64.log`).
+line of its own log, under `Logs\Plugins\` beside the client executable by
+default with the shared session stamp as a prefix (`dll_loader.log` /
+`dll_loader_64.log` / `global_wtf_64.log` / `mail_fix_64.log` /
+`billy_fixes_64.log` / `deep_trace.log` / `deep_trace_64.log` /
+`<stamp>_crash_logs\session_*.log` / `<stamp>_crash_logs_64\session_*.log` /
+`wow_sqlite.log` / `wow_sqlite_64.log` / `awesome_wotlk_64.log`).
 
 ## awesome_wotlk (64-bit plugin)
 

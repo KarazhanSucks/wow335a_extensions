@@ -7,7 +7,7 @@ exception filter chain is preserved, no packet is sent and no foreign code is
 injected.
 
 > Full implementation reference: [`../../docs/plugins/crash_log.md`](../../docs/plugins/crash_log.md).
-> Current plugin version: **0.3.0** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
+> Current plugin version: **0.4.0** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
 >
 > The 64-bit IAT fallback publishes the original implementation before it
 > patches the first import slot, so a thread calling through a slot patched
@@ -58,9 +58,9 @@ folder without reading each other's config or mixing output folders.
 | key | compiled default | shipped ini | meaning |
 |---|---|---|---|
 | `Enabled` | `1` | `1` | `0` skips trace hooks; crash capture/session log stay active |
-| `LogMpqOpens` | `1` | `0` | `1` logs every MPQ-content open; `0` only failures |
-| `LogCreateFile` | `1` | `0` | `1` logs every on-disk open; `0` only failures |
-| `LogDbcHeaders` | `1` | `0` | dump the WDBC header once per table |
+| `LogMpqOpens` | `1` | `1` | `1` logs every MPQ-content open; `0` only failures |
+| `LogCreateFile` | `1` | `1` | `1` logs every on-disk open; `0` only failures |
+| `LogDbcHeaders` | `1` | `1` | dump the WDBC header once per table |
 | `LogDbcReads` | `0` | `0` | per-read DBC trace, capped at 200,000 lines (slow) |
 | `LogFolder` | `Logs\Plugins` | `Logs\Plugins` | log folder, relative to the client executable's folder (or absolute) |
 | `DateTime` | `1` | `1` | prepend the shared session timestamp (`YYYYMMDD_HHMMSS`) to the output folder name |
@@ -74,11 +74,12 @@ client process creation time in local time, `YYYYMMDD_HHMMSS`, identical for
 the loader and every plugin of one run), `DateTime=0` writes the plain folder
 shared across sessions.
 
-The shipped ini is the normal-play profile (all `Log*` keys `0`); the flight
-recorder and crash reporter are always active and the crash report always
-contains the last 256 opens of each kind. For the startup ERROR #132 trace set
-`LogMpqOpens=1`, `LogCreateFile=1`, `LogDbcHeaders=1`; enable `LogDbcReads=1`
-only for a short diagnostic run.
+The shipped ini logs out of the box: `LogMpqOpens`, `LogCreateFile` and
+`LogDbcHeaders` are `1` (the compiled defaults), so the session log records
+every MPQ-content open, every on-disk open and each DBC header. Set them to
+`0` for a quieter normal-play log; the flight recorder and crash reporter are
+always active and the crash report always contains the last 256 opens of each
+kind. Enable `LogDbcReads=1` only for a short diagnostic run.
 
 ## What it captures
 
@@ -102,12 +103,12 @@ only for a short diagnostic run.
 
 ## Versioning
 
-Both builds share `src/crash_log_version.h` (`0.3.0`, config/site format `1`).
+Both builds share `src/crash_log_version.h` (`0.4.0`, config/site format `1`).
 The version is printed in the first line of the session log:
 
 ```text
-[+     0 ms] [t=  36] crash_log: ---- crash_log (crash_log.dll) v0.3.0 ----
-[+     0 ms] [t=  36] crash_log: ---- crash_log (crash_log_64.dll) v0.3.0 ----
+[+     0 ms] [t=  36] crash_log: ---- crash_log (crash_log.dll) v0.4.0 ----
+[+     0 ms] [t=  36] crash_log: ---- crash_log (crash_log_64.dll) v0.4.0 ----
 ```
 
 Changes are recorded in [`../../CHANGELOG.md`](../../CHANGELOG.md).

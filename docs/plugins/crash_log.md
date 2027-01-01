@@ -166,9 +166,9 @@ and the toolchain's C runtime `msvcrt.dll` or UCRT `api-ms-win-crt-*` set).
 | Key | Compiled default | Shipped ini | Clamp / meaning |
 |---|---|---|---|
 | `Enabled` | `1` | `1` | `0` skips trace-hook installation; crash capture and session log stay active |
-| `LogMpqOpens` | `1` | `0` | `1` logs every MPQ-content open to the session log; `0` only failures |
-| `LogCreateFile` | `1` | `0` | `1` logs every on-disk open; `0` only failures |
-| `LogDbcHeaders` | `1` | `0` | dump the WDBC header once per table |
+| `LogMpqOpens` | `1` | `1` | `1` logs every MPQ-content open to the session log; `0` only failures |
+| `LogCreateFile` | `1` | `1` | `1` logs every on-disk open; `0` only failures |
+| `LogDbcHeaders` | `1` | `1` | dump the WDBC header once per table |
 | `LogDbcReads` | `0` | `0` | per-read DBC trace, capped at 200,000 lines |
 | `LogFolder` | `Logs\Plugins` | `Logs\Plugins` | log folder, relative to the client executable's folder (or absolute) |
 | `DateTime` | `1` | `1` | prepend the shared session timestamp (`YYYYMMDD_HHMMSS`) to the `crash_logs` / `crash_logs_64` folder name |
@@ -180,9 +180,12 @@ logging keys (`LogFolder` / `DateTime`) are read separately in `DllMain` with
 a kernel32-only parser (the profile API is not safe under the loader lock),
 which is why crash capture still comes up first.
 
-The shipped ini is the normal-play profile (`Log*` keys `0`); the flight
-recorder and crash reporter stay active and the report always contains the
-last 256 MPQ content opens and 256 on-disk opens.
+The shipped ini logs out of the box: `LogMpqOpens`, `LogCreateFile` and
+`LogDbcHeaders` are `1` (the compiled defaults), so the session log records
+every MPQ-content open, every on-disk open and each DBC header; set them to
+`0` for a quieter normal-play log. The flight recorder and crash reporter stay
+active either way and the report always contains the last 256 MPQ content
+opens and 256 on-disk opens.
 
 ### 4.1 Log location (`log_paths.h`)
 
@@ -315,13 +318,13 @@ applied to both and covered by `src/crash_log_version.h`.
 ## 8. Versioning
 
 `src/crash_log_version.h` defines the shared plugin version
-(`CRASH_LOG_VERSION_*`, currently `0.3.0`) and the config/site contract
+(`CRASH_LOG_VERSION_*`, currently `0.4.0`) and the config/site contract
 version (`CRASH_LOG_SITE_FORMAT_VERSION`, currently `1`). The banner is the
 first line of the session log in both builds:
 
 ```text
-[+     0 ms] [t=  36] crash_log: ---- crash_log (crash_log.dll) v0.3.0 ----
-[+     0 ms] [t=  36] crash_log: ---- crash_log (crash_log_64.dll) v0.3.0 ----
+[+     0 ms] [t=  36] crash_log: ---- crash_log (crash_log.dll) v0.4.0 ----
+[+     0 ms] [t=  36] crash_log: ---- crash_log (crash_log_64.dll) v0.4.0 ----
 ```
 
 Versions and changes are recorded in [`CHANGELOG.md`](../../CHANGELOG.md);

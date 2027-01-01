@@ -23,9 +23,9 @@
 #define CRASH_LOG_VERSION_H
 
 #define CRASH_LOG_VERSION_MAJOR 0
-#define CRASH_LOG_VERSION_MINOR 3
+#define CRASH_LOG_VERSION_MINOR 4
 #define CRASH_LOG_VERSION_PATCH 0
-#define CRASH_LOG_VERSION_STRING "0.3.0"
+#define CRASH_LOG_VERSION_STRING "0.4.0"
 
 // Version of the config/site contract this plugin understands: the seven
 // [crash_log] keys and their defaults, the session/crash/dump file naming,

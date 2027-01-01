@@ -227,6 +227,20 @@ default with the shared session stamp as a prefix (`dll_loader.log` /
 
 ## crash_log (dual-arch plugin)
 
+### 0.4.0 — 2027-01-01
+
+- The shipped `crash_log.ini` / `crash_log_64.ini` now set `LogMpqOpens=1`,
+  `LogCreateFile=1` and `LogDbcHeaders=1` (the compiled defaults), so the
+  session log records every MPQ-content open, every on-disk open and each DBC
+  header out of the box. `LogDbcReads` stays `0` (its compiled default): the
+  per-read trace is a short diagnostic run only. Set the three keys back to
+  `0` for a quieter normal-play log; `Enabled`, the flight recorder and crash
+  capture are unchanged.
+- Plugin version bumped `0.3.0` -> `0.4.0` in
+  `plugins/crash_log/src/crash_log_version.h` (MINOR: shipped-config
+  behaviour change; config/site format version stays `1` and the key count
+  stays 7); README and docs updated.
+
 ### 0.3.0 — 2027-01-01
 
 - Both builds now write their output under `Logs\Plugins\` beside the client

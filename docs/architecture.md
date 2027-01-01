@@ -238,17 +238,21 @@ the same. First-party plugins live under `plugins/` and are referenced in
 `my_plugin = plugins\my_plugin.dll` (the 32-bit tracer and crash logger are
 `deep_trace = plugins\deep_trace.dll` and
 `crash_log = plugins\crash_log.dll` and
-`wow_sqlite = plugins\wow_sqlite.dll`); x64 first-party plugins go under
+`wow_sqlite = plugins\wow_sqlite.dll`). The 32-bit manifest also carries
+the third-party `awesome_wotlk = AwesomeWotlkLib.dll:none` entry, a
+root-folder path because `AwesomeWotlkLib.dll` is copied next to
+`Wow.exe`, not under `plugins/`. x64 first-party plugins go under
 `plugins/` as well and are referenced in `plugins_64.ini` with relative
 paths such as `global_wtf = plugins\global_wtf_64.dll`,
 `mail_fix = plugins\mail_fix_64.dll`,
 `billy_fixes = plugins\billy_fixes_64.dll`,
 `deep_trace = plugins\deep_trace_64.dll` or
 `crash_log = plugins\crash_log_64.dll` or
-`wow_sqlite = plugins\wow_sqlite_64.dll` or
-`awesome_wotlk = plugins\awesome_wotlk_64.dll` (the x64 loader uses
+`wow_sqlite = plugins\wow_sqlite_64.dll`; the `awesome_wotlk =
+plugins\awesome_wotlk_64.dll` entry is shipped commented out as optional
+(its DLL and ini are still staged). The x64 loader uses
 `SetCurrentDirectoryA`/`SetDllDirectoryA` to the game folder rather than
-`LOAD_WITH_ALTERED_SEARCH_PATH`). A folder shared by the 32-bit and 64-bit
+`LOAD_WITH_ALTERED_SEARCH_PATH`. A folder shared by the 32-bit and 64-bit
 clients holds both proxies and both manifests; Windows maps only the proxy
 whose PE machine matches the running process.
 

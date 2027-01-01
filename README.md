@@ -113,14 +113,17 @@ manifests already list the first-party plugins for their architecture:
 `billy_fixes = plugins\billy_fixes_64.dll`,
 `deep_trace = plugins\deep_trace_64.dll`,
 `crash_log = plugins\crash_log_64.dll`,
-`wow_sqlite = plugins\wow_sqlite_64.dll` and
-`awesome_wotlk = plugins\awesome_wotlk_64.dll` (leave `awesome_wotlk`
-disabled on the released `WowClient64` executables — see the note above);
+`wow_sqlite = plugins\wow_sqlite_64.dll`, with
+`; awesome_wotlk = plugins\awesome_wotlk_64.dll` listed commented out as
+optional (the port is obsolete on the released `WowClient64` executables —
+see the note above; uncomment it for the other 64-bit client target);
 `plugins.ini` has
 `deep_trace = plugins\deep_trace.dll`,
 `crash_log = plugins\crash_log.dll` and
-`wow_sqlite = plugins\wow_sqlite.dll`. Edit the manifest to enable or
-disable plugins.
+`wow_sqlite = plugins\wow_sqlite.dll`, followed by the third-party
+`awesome_wotlk = AwesomeWotlkLib.dll:none` entry for `AwesomeWotlkLib.dll`
+copied into the game folder next to `Wow.exe` (remove that line if you do
+not install it). Edit the manifest to enable or disable plugins.
 
 ## Deploy
 
@@ -217,7 +220,7 @@ invocation, site verification and patch/detour, logging, constraints).
 - [`docs/plugins/wow_sqlite.md`](docs/plugins/wow_sqlite.md) — wow_sqlite plugin implementation (32-bit + 64-bit)
 - [`docs/plugins/awesome_wotlk.md`](docs/plugins/awesome_wotlk.md) — awesome_wotlk plugin implementation (64-bit, under development)
 - [`examples/README.md`](examples/README.md) — links to example addons built on the plugins
-- [`CHANGELOG.md`](CHANGELOG.md) — versions and changes (x86 loader 0.2.1, x64 loader 0.2.0, global_wtf plugin 0.2.0, mail_fix plugin 0.2.0, billy_fixes plugin 0.5.0, deep_trace plugin 0.5.0, crash_log plugin 0.4.0, wow_sqlite plugin 0.4.0, awesome_wotlk plugin 0.38.2-dev)
+- [`CHANGELOG.md`](CHANGELOG.md) — versions and changes (x86 loader 0.3.0, x64 loader 0.3.0, global_wtf plugin 0.2.0, mail_fix plugin 0.2.0, billy_fixes plugin 0.5.0, deep_trace plugin 0.5.0, crash_log plugin 0.4.0, wow_sqlite plugin 0.4.0, awesome_wotlk plugin 0.38.2-dev)
 
 ## Credits & license
 

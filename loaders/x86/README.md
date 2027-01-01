@@ -8,7 +8,7 @@ the loader lock.
 
 > Full implementation reference: [`../../docs/loaders/x86.md`](../../docs/loaders/x86.md).
 > Loosely inspired by wow-optimize (MIT) — see [`../../CREDITS.md`](../../CREDITS.md).
-> Current loader version: **0.2.1** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
+> Current loader version: **0.3.0** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
 
 ## Components
 
@@ -33,8 +33,9 @@ The build produces two files in `bin/`:
 - **`plugins.ini`** — the manifest shipped with the build; its `[log]`
   section configures the loader's own log and its `[plugins]` section already
   lists the first-party 32-bit plugins under `plugins\` (`deep_trace`,
-  `crash_log`, `wow_sqlite`). Edit it to enable or disable plugins and to add
-  your own in load order.
+  `crash_log`, `wow_sqlite`), followed by the third-party `awesome_wotlk`
+  entry for `AwesomeWotlkLib.dll` in the game folder. Edit it to enable or
+  disable plugins and to add your own in load order.
 
 ## Install
 
@@ -44,10 +45,16 @@ The build produces two files in `bin/`:
 
 ```ini
 [plugins]
-deep_trace   = plugins\deep_trace.dll
-crash_log    = plugins\crash_log.dll
-wow_sqlite   = plugins\wow_sqlite.dll
+deep_trace    = plugins\deep_trace.dll
+crash_log     = plugins\crash_log.dll
+wow_sqlite    = plugins\wow_sqlite.dll
+awesome_wotlk = AwesomeWotlkLib.dll:none   ; optional, delete if not installed
 ```
+
+`awesome_wotlk` is the one third-party entry that ships enabled, so
+`AwesomeWotlkLib.dll` (copied into the game folder next to `Wow.exe`) loads
+without editing the manifest. Remove the line if you do not install it, or
+the loader reports the missing file on every start.
 
 The loader's own log is configured by the `[log]` section right above
 `[plugins]`:
@@ -70,18 +77,19 @@ in the manifest.
 
 ## Sideloading existing plugins
 
-The third-party examples in `plugins.ini` are commented out; uncomment the
-one you installed and copy its DLL next to `Wow.exe`. Both projects below
-initialize from `DllMain` and export no initializer, hence `:none`:
+`awesome_wotlk` is already listed in `[plugins]` in the shipped
+`plugins.ini` — just copy `AwesomeWotlkLib.dll` next to `Wow.exe` (and do
+not run `AwesomeWotlkPatch.exe`). `wow_optimize` stays a commented-out
+example; uncomment it and copy `wow_optimize.dll` next to `Wow.exe` (do
+not copy its own `version.dll`). Both projects initialize from `DllMain`
+and export no initializer, hence `:none`:
 
 ```ini
-; awesome_wotlk — https://github.com/noname08662/awesome_wotlk (GPL-3.0)
-; Copy AwesomeWotlkLib.dll next to Wow.exe; do not run AwesomeWotlkPatch.exe.
+; already active in the shipped plugins.ini
 awesome_wotlk = AwesomeWotlkLib.dll:none
 
-; wow_optimize — https://github.com/suprepupre/wow-optimize (MIT)
-; Copy wow_optimize.dll next to Wow.exe; do not copy its own version.dll.
-wow_optimize  = wow_optimize.dll:none
+; uncomment if you install wow_optimize
+; wow_optimize  = wow_optimize.dll:none
 ```
 
 These are third-party projects with their own licenses and are not shipped
@@ -92,11 +100,11 @@ details.
 ## Versioning
 
 The loader version is defined in `src/common/loader_version.h`
-(`0.2.1`, manifest format `1`) and printed in the first line of
+(`0.3.0`, manifest format `1`) and printed in the first line of
 `<stamp>_dll_loader.log`:
 
 ```text
-[YYYY-MM-DD HH:MM:SS] [INFO] WoW 3.3.5a DLL Proxy Loader Initialized (version.dll) v0.2.1
+[YYYY-MM-DD HH:MM:SS] [INFO] WoW 3.3.5a DLL Proxy Loader Initialized (version.dll) v0.3.0
 ```
 
 Changes are recorded in [`../../CHANGELOG.md`](../../CHANGELOG.md).

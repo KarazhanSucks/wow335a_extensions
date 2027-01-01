@@ -801,6 +801,22 @@ default with the shared session stamp as a prefix (`dll_loader.log` /
 
 ## x86 loader
 
+### 0.3.0 — 2027-01-01
+
+- `plugins.ini` now lists the third-party `awesome_wotlk` plugin in
+  `[plugins]` load order, last after the first-party plugins:
+  `awesome_wotlk = AwesomeWotlkLib.dll:none`. The path has no `plugins\`
+  prefix, so the loader resolves `AwesomeWotlkLib.dll` in the game folder
+  next to `Wow.exe`; `:none` because the library installs its hooks from
+  `DllMain` and exports no initializer. Copy `AwesomeWotlkLib.dll` from the
+  awesome_wotlk release next to `Wow.exe` and do not run its
+  `AwesomeWotlkPatch.exe` — this loader replaces it. Remove the line if the
+  DLL is not installed, or the loader reports the missing file on every
+  start. `wow_optimize` remains a commented-out example in the same file.
+- Loader version bumped `0.2.1` -> `0.3.0` in
+  `loaders/x86/src/common/loader_version.h` (MINOR: backwards-compatible
+  shipped-config behaviour change); README and docs updated.
+
 ### 0.2.1 — 2027-01-01
 
 - The exported plugin initializer is now called as

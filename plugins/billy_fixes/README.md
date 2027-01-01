@@ -7,7 +7,7 @@ once at load; every fix has its own switch in the config file.
 > Full implementation reference: [`../../docs/plugins/billy_fixes.md`](../../docs/plugins/billy_fixes.md).
 > Loosely based on the Billy Hoyle default patch selection in
 > St0nys-AIO-WoW-EXE-Patcher; see [`../../CREDITS.md`](../../CREDITS.md).
-> Current plugin version: **0.4.1** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
+> Current plugin version: **0.5.0** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
 
 ## Deliverable
 
@@ -20,7 +20,12 @@ The build produces a 64-bit DLL and an optional example config in `bin/x64/`:
   [`billy_fixes_64.ini`](billy_fixes_64.ini). Optional: without it every
   fix uses its compiled-in default (`Enabled=1`, `DryRun=0`, all 17 fixes on).
 
-There is no 32-bit build. The plugin writes `billy_fixes_64.log` beside the DLL.
+There is no 32-bit build. By default the plugin writes
+`<stamp>_billy_fixes_64.log` under `Logs\Plugins\` beside the client
+executable (`<stamp>` is the shared session timestamp, the client's start time
+in local time). `LogFolder=` in `billy_fixes_64.ini` moves it (relative to the
+executable, or absolute) and `DateTime=0` writes the plain
+`billy_fixes_64.log`.
 
 ## Install
 
@@ -34,8 +39,9 @@ There is no 32-bit build. The plugin writes `billy_fixes_64.log` beside the DLL.
 billy_fixes = plugins\billy_fixes_64.dll
 ```
 
-3. Start the client. `billy_fixes_64.log` records every fix's outcome, the
-   resolved addresses, and every `old -> new` byte pair.
+3. Start the client. `<stamp>_billy_fixes_64.log` under `Logs\Plugins\`
+   records every fix's outcome, the resolved addresses, and every `old -> new`
+   byte pair.
 
 ## Configuration
 
@@ -45,6 +51,8 @@ billy_fixes = plugins\billy_fixes_64.dll
 [billy_fixes]
 Enabled=1      ; 0 = skip the scan and every write
 DryRun=0       ; 1 = locate and log every site, write nothing
+LogFolder=Logs\Plugins  ; relative to the client exe's folder, or absolute
+DateTime=1     ; 1 = <stamp>_billy_fixes_64.log under LogFolder, 0 = plain
 
 [Fixes]
 ItemCache=1
@@ -102,11 +110,11 @@ present but ambiguous or wrong site still fails the whole fix.
 
 ## Versioning
 
-The plugin version is defined in `src/billy_fixes_version.h` (`0.4.1`, site
-format `1`) and printed in the first line of `billy_fixes_64.log`:
+The plugin version is defined in `src/billy_fixes_version.h` (`0.5.0`, site
+format `1`) and printed in the first line of `<stamp>_billy_fixes_64.log`:
 
 ```text
-[YYYY-MM-DD HH:MM:SS] [INFO] ---- billy fixes (billy_fixes_64.dll) v0.4.1 ----
+[YYYY-MM-DD HH:MM:SS] [INFO] ---- billy fixes (billy_fixes_64.dll) v0.5.0 ----
 ```
 
 Changes are recorded in [`../../CHANGELOG.md`](../../CHANGELOG.md).

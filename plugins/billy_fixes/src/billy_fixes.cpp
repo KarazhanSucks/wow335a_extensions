@@ -31,6 +31,8 @@
 //   [billy_fixes]
 //   Enabled=1     ; 0 = do nothing at all
 //   DryRun=0      ; 1 = locate and log every site, write nothing
+//   LogFolder=Logs\Plugins  ; relative to the client exe's folder, or absolute
+//   DateTime=1    ; 1 = <stamp>_billy_fixes_64.log under LogFolder, 0 = plain
 //   [Fixes]
 //   ItemCache=1   ; one boolean per fix; the shipped file lists them all
 //
@@ -45,6 +47,7 @@
 #include "billy_core.h"
 #include "billy_fixes_version.h"
 #include "common/log.h"
+#include "common/log_paths.h"
 #include "common/plugin_names.h"
 
 namespace {
@@ -59,13 +62,22 @@ constexpr char kFallbackStem[] = "billy_fixes_64";
 extern "C" __declspec(dllexport) void ModuleInitialize(HMODULE self) {
     const std::string iniPath =
         wsplugin::SiblingOfSelf(self, ".ini", kFallbackStem);
-    const std::string logPath =
-        wsplugin::SiblingOfSelf(self, ".log", kFallbackStem);
+    // Log under <exe>\Logs\Plugins\ by default, named
+    // <stamp>_billy_fixes_64.log with the shared session stamp; [billy_fixes]
+    // LogFolder / DateTime in billy_fixes_64.ini move it and turn the prefix
+    // off.
+    const wslogpath::Location logLocation =
+        wslogpath::ReadIniLocation(iniPath.c_str(), "billy_fixes");
+    const std::string logName =
+        wsplugin::SelfStem(self, kFallbackStem) + ".log";
+    const std::string logPath = wslogpath::FilePath(logLocation, logName);
+    wslogpath::EnsureParentDirectory(logPath);
     const std::string directory = wsplugin::DirectoryOf(wsplugin::SelfPath(self));
     wslog::Init(logPath);
 
     wslog::Info("---- billy fixes (billy_fixes_64.dll) v"
                 BILLY_FIXES_VERSION_STRING " ----");
+    wslog::Info("log file: %s", logPath.c_str());
     if (directory.empty()) {
         wslog::Warn("could not resolve the plugin directory; billy_fixes_64.ini "
                     "and billy_fixes_64.log are relative to the working directory");

@@ -16,7 +16,7 @@ LDFLAGS = -shared -static -static-libgcc -static-libstdc++ -s -Wl,--gc-sections 
 BIN_DIR = bin
 OUT_DIR = $(BIN_DIR)/x64
 SRC = src/billy_fixes.cpp src/billy_core.cpp src/common/pattern.cpp
-DEPS = src/billy_fixes_version.h src/billy_core.h src/fixes.def src/writes.def src/anchors.def src/common/log.h src/common/pattern.h src/common/plugin_names.h
+DEPS = src/billy_fixes_version.h src/billy_core.h src/fixes.def src/writes.def src/anchors.def src/common/log.h src/common/log_paths.h src/common/pattern.h src/common/plugin_names.h
 
 TARGET_DLL = $(OUT_DIR)/billy_fixes_64.dll
 TARGET_INI = $(OUT_DIR)/billy_fixes_64.ini

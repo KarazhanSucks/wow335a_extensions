@@ -375,6 +375,23 @@ line of its own log (`dll_loader.log` / `dll_loader_64.log` /
 
 ## billy_fixes (x64 plugin)
 
+### 0.5.0 — 2027-01-01
+
+- The plugin log now goes to `Logs\Plugins\` under the client executable's
+  folder by default, named `<stamp>_billy_fixes_64.log` with the shared
+  session timestamp (the client's start time in local time,
+  `YYYYMMDD_HHMMSS`), so the loader and every plugin of one client run share
+  one prefix.
+- `billy_fixes_64.ini` gains two optional logging keys in `[billy_fixes]`:
+  `LogFolder=` moves the tree (relative to the client executable's folder, or
+  absolute; default `Logs\Plugins`) and `DateTime=1|0` (default `1`) turns the
+  timestamp prefix off. The log path is resolved through
+  `src/common/log_paths.h` and the startup banner is followed by a
+  `log file: ...` line.
+- Plugin version bumped `0.4.1` -> `0.5.0` in
+  `plugins/billy_fixes/src/billy_fixes_version.h` (MINOR: new optional config
+  keys; site format version stays `1`); README and docs updated.
+
 ### 0.4.1 — 2026-12-31
 
 - Fixed the `WowClient64` `EnvDetail`/unlock row: its 3-byte replacement

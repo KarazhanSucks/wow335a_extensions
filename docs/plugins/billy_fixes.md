@@ -55,7 +55,8 @@ plugins/billy_fixes/
     ├── billy_fixes_version.h # plugin version + site format version
     └── common/
         ├── pattern.h/.cpp    # wildcard byte-pattern compile/scan
-        ├── plugin_names.h    # config/log paths derived from the DLL's own name
+        ├── plugin_names.h    # config/log names derived from the DLL's own name
+        ├── log_paths.h       # shared log-location rule (Logs\Plugins + stamp)
         └── log.h             # wslog logger (file + OutputDebugStringA)
 ```
 
@@ -67,8 +68,9 @@ plugins/billy_fixes/
 | `src/fixes.def` / `writes.def` / `anchors.def` | the single source of truth for fixes, writes and anchors |
 | `src/billy_fixes_version.h` | plugin semantic version (`BILLY_FIXES_VERSION_*`) and site format version (`BILLY_FIXES_SITE_FORMAT_VERSION`) |
 | `src/common/pattern.cpp` | signature compile/scan over a supplied buffer |
-| `src/common/plugin_names.h` | `billy_fixes_64.ini` / `billy_fixes_64.log` derived from the DLL path |
-| `src/common/log.h` | `wslog` logger: timestamped lines appended to `billy_fixes_64.log`, mirrored to `OutputDebugStringA` |
+| `src/common/plugin_names.h` | `billy_fixes_64.ini` / `billy_fixes_64.log` names derived from the DLL path |
+| `src/common/log_paths.h` | `wslogpath` log-location rule: default `Logs\Plugins\`, session stamp, `LogFolder` / `DateTime` keys (identical copy in every component) |
+| `src/common/log.h` | `wslog` logger: timestamped lines appended to the resolved log file, mirrored to `OutputDebugStringA` |
 
 The pattern engine, logger and name helpers are small self-contained helpers
 vendored into `src/common/` so the component has no external dependencies. No
@@ -131,8 +133,8 @@ Everything lives in `src/billy_fixes_version.h`:
 
 | Macro | Meaning |
 |---|---|
-| `BILLY_FIXES_VERSION_MAJOR` / `MINOR` / `PATCH` | Semantic version of the plugin (currently `0.4.1`). |
-| `BILLY_FIXES_VERSION_STRING` | `"0.4.1"` — the same version as a string. |
+| `BILLY_FIXES_VERSION_MAJOR` / `MINOR` / `PATCH` | Semantic version of the plugin (currently `0.5.0`). |
+| `BILLY_FIXES_VERSION_STRING` | `"0.5.0"` — the same version as a string. |
 | `BILLY_FIXES_SITE_FORMAT_VERSION` | Version of the site/model contract (currently `1`): the fix/write/anchor tables, the write kinds and structural checks, and the ini sections/keys. |
 
 What the version follows (semantic versioning):
@@ -150,7 +152,7 @@ runtime.
 
 Where the version shows up:
 
-- The first line of every `billy_fixes_64.log`:
+- The first line of every `<stamp>_billy_fixes_64.log`:
 
   ```text
   [YYYY-MM-DD HH:MM:SS] [INFO] ---- billy fixes (billy_fixes_64.dll) v0.4.1 ----
@@ -300,6 +302,8 @@ a warning; a missing `.text` stops everything.
 [billy_fixes]
 Enabled=1      ; 0 = skip the scan and every write
 DryRun=0       ; 1 = locate and log every site, write nothing
+LogFolder=Logs\Plugins  ; relative to the client exe's folder, or absolute
+DateTime=1     ; 1 = <stamp>_billy_fixes_64.log under LogFolder, 0 = plain
 
 [Fixes]
 ItemCache=1
@@ -313,6 +317,11 @@ ItemCache=1
 - Unknown `[Fixes]` keys are named and ignored, so a typo cannot silently
   leave a fix at its default.
 
+| key (`[billy_fixes]`) | default | meaning |
+|---|---|---|
+| `LogFolder` | `Logs\Plugins` | log folder, relative to the client executable's folder (or absolute) |
+| `DateTime` | `1` | prepend the shared session timestamp (`YYYYMMDD_HHMMSS`) to the log file name |
+
 There is no Lua or CVar setter.
 
 ---
@@ -325,16 +334,20 @@ The exported entry point is:
 extern "C" __declspec(dllexport) void ModuleInitialize(HMODULE self);
 ```
 
-It derives the config and log paths from `self` (`billy_fixes_64.ini` /
-`billy_fixes_64.log` beside the DLL), initialises the logger, reads the
-config, resolves `.text` (required), `.rdata` and `.data` (optional warnings)
+It derives the config name from `self` (`billy_fixes_64.ini` beside the DLL),
+resolves the log path through `log_paths.h` (`Logs\Plugins\<stamp>_billy_fixes_64.log`
+by default, moved by `[billy_fixes]` `LogFolder=` / `DateTime=0`), initialises
+the logger, reads the config, resolves `.text` (required), `.rdata` and `.data` (optional warnings)
 in the host, and calls `billy::Apply()`. `DllMain` does nothing; the loader
 in `loaders/x64` calls `ModuleInitialize` with the module handle from its
 worker thread outside the loader lock.
 
-Header-only `wslog` (`src/common/log.h`) appends timestamped lines to
-`billy_fixes_64.log` beside the DLL and mirrors them to
-`OutputDebugStringA`:
+Header-only `wslog` (`src/common/log.h`) appends timestamped lines to the
+resolved log file and mirrors them to `OutputDebugStringA`. The path comes
+from `src/common/log_paths.h` (§7.1): `Logs\Plugins\` under the client
+executable's folder by default, with the shared session timestamp prefixed
+(`<stamp>_billy_fixes_64.log`); `[billy_fixes]` `LogFolder=` and `DateTime=0`
+in `billy_fixes_64.ini` move it and drop the prefix:
 
 ```text
 [YYYY-MM-DD HH:MM:SS] [LEVEL] message
@@ -346,7 +359,8 @@ the file is reopened per line so a crash cannot lose buffered output.
 Typical log lines:
 
 ```text
-[2026-12-26 10:25:00] [INFO] ---- billy fixes (billy_fixes_64.dll) v0.4.1 ----
+[2026-12-26 10:25:00] [INFO] ---- billy fixes (billy_fixes_64.dll) v0.5.0 ----
+[2026-12-26 10:25:00] [INFO] log file: C:\Games\Waystone\Logs\Plugins\20261226_102500_billy_fixes_64.log
 [2026-12-26 10:25:00] [INFO] [billy_fixes] Enabled=1 DryRun=0, 17 of 17 fixes on (C:\Games\Waystone\billy_fixes_64.ini)
 [2026-12-26 10:25:00] [INFO] host .text at 00007FF7A0100000 (..., RVA 0x1000), .rdata at ..., .data at ...
 [2026-12-26 10:25:00] [INFO] [ItemCache] refresh delay at .text RVA 0x...: 30 75 00 00 -> 00 00 00 00
@@ -360,6 +374,20 @@ ambiguous match (candidate counts/RVAs), unexpected bytes, failed call/landing
 /lea/callee/float check, dry-run result, or a write failure with rollback.
 
 ---
+
+### 7.1 Log location
+
+Every component resolves its log path with the same header-only rule
+(`src/common/log_paths.h`, namespace `wslogpath`):
+
+- Default folder `<executable directory>\Logs\Plugins`, created on demand.
+- `[billy_fixes]` in `billy_fixes_64.ini`: `LogFolder=<folder>` (relative to
+  the client executable's folder, or absolute; default `Logs\Plugins`) and
+  `DateTime=1|0` (default `1`; `1` prepends the session stamp to the log file
+  name, `0` writes the plain `billy_fixes_64.log`). A missing file or key means
+  the default.
+- The session stamp is the client process creation time in local time
+  (`YYYYMMDD_HHMMSS`), identical for the loader and every plugin of one run.
 
 ## 8. Compatibility and constraints
 

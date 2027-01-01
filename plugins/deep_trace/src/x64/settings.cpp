@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "log_paths.h"
 #include "plugin_names.h"
 
 namespace deeptrace {
@@ -74,10 +75,6 @@ bool ReadFileBytes(const char* path, char* out, size_t capacity,
     return true;
 }
 
-bool IsAbsolute(const char* path) {
-    return path[0] == '\\' || path[0] == '/' || std::strchr(path, ':') != nullptr;
-}
-
 }  // namespace
 
 bool JoinPath(char* out, size_t capacity, const char* directory,
@@ -144,16 +141,19 @@ bool ResolvePaths(HMODULE self, Config& config, Paths& paths, bool* ini_found,
     }
     Finalize(config);
 
-    if (IsAbsolute(config.log_folder)) {
-        std::snprintf(paths.log_dir, sizeof paths.log_dir, "%s",
-                      config.log_folder);
-    } else if (!JoinPath(paths.log_dir, sizeof paths.log_dir, paths.dll_dir,
-                         config.log_folder)) {
-        std::snprintf(paths.log_dir, sizeof paths.log_dir, "%s",
-                      config.log_folder);
-    }
-    JoinPath(paths.log_path, sizeof paths.log_path, paths.log_dir,
-             "deep_trace_64.log");
+    // LogFolder is resolved against the executable's folder (the game folder),
+    // not the DLL's, and defaults to Logs\\Plugins\\ beside it.  The log file
+    // is <LogFolder>\\<stamp>_deep_trace_64.log when DateTime=1 (the default),
+    // or plain deep_trace_64.log when it is 0; every plugin in the process
+    // shares the same session stamp.
+    const wslogpath::Location location =
+        wslogpath::MakeLocation(config.log_folder, config.date_time);
+    std::snprintf(paths.log_dir, sizeof paths.log_dir, "%s",
+                  location.dir.c_str());
+    const std::string log_path = wslogpath::FilePath(location,
+                                                     "deep_trace_64.log");
+    std::snprintf(paths.log_path, sizeof paths.log_path, "%s",
+                  log_path.c_str());
     return paths.ini_path[0] != '\0' && paths.log_path[0] != '\0';
 }
 

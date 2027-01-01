@@ -528,13 +528,15 @@ Line HookGameFailedLine(const char* name, const char* target,
 }
 
 Line ConfigLine(const Config& config) {
-    return Begin("deep_trace: config enabled=%d folder=\"%s\" handlerTable=%d "
-                 "wardenState=%d allocations=%d largeAllocs=%d threads=%d "
+    return Begin("deep_trace: config enabled=%d folder=\"%s\" dateTime=%d "
+                 "handlerTable=%d wardenState=%d allocations=%d largeAllocs=%d "
+                 "threads=%d "
                  "moduleLoads=%d sockets=%d snapshot=%d environment=%d "
                  "largeAlloc=0x%X heartbeat=%lu freezes=%d freezeThreshold=%lu "
                  "freezeStack=%lu freezeSamples=%lu asyncReads=%d "
                  "asyncThreshold=%lu",
                  config.enabled ? 1 : 0, config.log_folder,
+                 config.date_time ? 1 : 0,
                  config.handler_table ? 1 : 0, config.warden_state ? 1 : 0,
                  config.allocations ? 1 : 0,
                  config.large_allocations ? 1 : 0,

@@ -24,10 +24,11 @@ The plugin builds both architectures from one directory and one version header:
 | `bin/x64/deep_trace_64.dll` | plugin DLL | 64-bit build, loaded by [`loaders/x64`](../loaders/x64.md) (`VCRUNTIME140_1.dll`) from `plugins_64.ini`. Signature-resolved for Waystone and `WowClient64` images. |
 | `bin/x64/deep_trace_64.ini` | example config | Optional `[deep_trace]` settings; defaults apply when absent. |
 
-The 64-bit DLL, config and log folder carry a `_64` suffix, and each build
+The 64-bit DLL, config and log file carry a `_64` suffix, and each build
 derives its config/log names from its own DLL name, so both builds can share
 one game folder without reading each other's config or appending to each
-other's log.
+other's log. Both write under `Logs\Plugins\` beside the client executable
+by default, each file prefixed with the same session timestamp.
 
 ### What it records
 
@@ -104,10 +105,11 @@ plugins/deep_trace/
     │       ├── decode.h/.cpp     # bounded x86-64 prologue decoder
     │       ├── trampoline.h/.cpp # prologue relocation / trampoline builder
     │       └── hook.h/.cpp       # E9 detour install with chained-E9 validation
-    └── common/              # shared x64 helpers
+    └── common/              # shared helpers (x86 + x64)
         ├── pattern.h/.cpp   # wildcard byte-pattern compile/scan/RIP helpers
         ├── detour.h/.cpp    # near thunk allocator, install mutex, E9 helpers
-        └── plugin_names.h   # config/log names derived from the DLL name
+        ├── plugin_names.h   # config/log names derived from the DLL name
+        └── log_paths.h      # shared log-location rule (Logs\Plugins + stamp)
 ```
 
 The pattern engine, detour allocator and name helpers are vendored into
@@ -173,10 +175,13 @@ runtime `msvcrt.dll` or UCRT `api-ms-win-crt-*` set).
 2. Add one line to the matching loader manifest:
    - `plugins.ini`: `deep_trace = plugins\deep_trace.dll`
    - `plugins_64.ini`: `deep_trace = plugins\deep_trace_64.dll`
-3. The ini is read from the DLL's own folder; a relative `LogFolder` is
-   resolved against the DLL's folder. The log is opened in append mode
-   (`OPEN_ALWAYS`) and capped by `MaxLogBytes`; delete or rename the old log
-   before a run.
+3. The ini is read from the DLL's own folder. `LogFolder` is resolved against
+   the client executable's folder (the game folder) and defaults to
+   `Logs\Plugins`; with `DateTime=1` (the default) the file is
+   `<LogFolder>\<stamp>_deep_trace.log` / `<stamp>_deep_trace_64.log` with the
+   shared session stamp, so each session writes its own file. The log is
+   opened in append mode (`OPEN_ALWAYS`) and capped by `MaxLogBytes`; with
+   `DateTime=0` delete or rename the old log before a run.
 
 The shipped ini files are the normal-play profile (`Enabled=0`): the DLL logs
 its banner and installs no hooks.
@@ -186,7 +191,8 @@ its banner and installs no hooks.
 | Key | Default | Clamp / meaning |
 |---|---|---|
 | `Enabled` | `0` | `1` installs the tracer hooks and starts the log worker |
-| `LogFolder` | `deep_trace` (x86) / `deep_trace_64` (x64) | relative to the DLL folder; log file is `deep_trace.log` / `deep_trace_64.log` |
+| `LogFolder` | `Logs\Plugins` | relative to the client executable's folder, or absolute; log file is `<LogFolder>\deep_trace.log` (x86) / `deep_trace_64.log` (x64) |
+| `DateTime` | `1` | prepend the shared session timestamp (`YYYYMMDD_HHMMSS`) to the log file name; `0` = plain name (appended across runs) |
 | `MaxLogBytes` | `8388608` | 64 KiB … 256 MiB cap for one session |
 | `LogHandlerTable` | `1` | dump handler slots at netstate 5, disconnect and manual request |
 | `LogWardenState` | `1` | 250 ms Warden state sampler, one line per change |
@@ -280,7 +286,7 @@ Both builds are kept in sync on the tracer contract and feature set:
 
 | Area | 32-bit | 64-bit | Status |
 |---|---|---|---|
-| Config keys / defaults / clamps | 20 `[deep_trace]` keys | same 20 keys, defaults, clamps | in sync |
+| Config keys / defaults / clamps | 21 `[deep_trace]` keys | same 21 keys, defaults, clamps | in sync |
 | Log line formats | `deep_trace:`, `hooks:`, `site:`, `freeze:`, `async:`, … | same wording, adapted register triple `rip/rsp/rbp` and 64-bit addresses | in sync |
 | Hook set | kernel32 (7), ws2_32 (6), user32 `PeekMessageA`, 2 async reads | same set | in sync |
 | Freeze watchdog | `PeekMessageA` pump heartbeat + watchdog thread | same | in sync |
@@ -298,6 +304,20 @@ to both builds and covered by the single shared version in
 
 ---
 
+### Log location
+
+Both builds resolve the log path with the shared header-only rule
+(`src/common/log_paths.h`, namespace `wslogpath`):
+
+- Default folder `<executable directory>\Logs\Plugins`, created on demand.
+- `[deep_trace]` in the matching ini: `LogFolder=<folder>` (relative to the
+  client executable's folder, or absolute; default `Logs\Plugins`) and
+  `DateTime=1|0` (default `1`; `1` prepends the session stamp to the log file
+  name, `0` writes the plain `deep_trace.log` / `deep_trace_64.log`).
+- The session stamp is the client process creation time in local time
+  (`YYYYMMDD_HHMMSS`), identical for the loader and every plugin of one run.
+
+
 ## 7. Safety and limitations
 
 - **Observe-only.** The tracer never writes client memory, never sends
@@ -305,7 +325,9 @@ to both builds and covered by the single shared version in
   hooked call's behavior. Socket payload bytes and executable code bytes are
   not recorded (the snapshot stores metadata and a 256-byte hash only).
 - **Append-only capped log.** The log is opened in append mode and stops at
-  `MaxLogBytes`; a fresh diagnostic run should start with a fresh log file.
+  `MaxLogBytes`. With the default `DateTime=1` each session writes its own
+  file; with `DateTime=0` a fresh diagnostic run should start with a fresh log
+  file.
 - **32-bit addresses.** The x86 build assumes the verified stock 3.3.5a
   (build 12340) layout; a different 32-bit executable would resolve the wrong
   addresses. The 64-bit build instead fails closed per feature when its
@@ -322,14 +344,17 @@ to both builds and covered by the single shared version in
 ## 8. Versioning
 
 `src/deep_trace_version.h` defines the shared plugin version
-(`DEEP_TRACE_VERSION_*`, currently `0.3.0`) and the config/site contract
+(`DEEP_TRACE_VERSION_*`, currently `0.4.0`) and the config/site contract
 version (`DEEP_TRACE_SITE_FORMAT_VERSION`, currently `1`). The banner is the
 first line of the log in both builds:
 
 ```text
-deep_trace: ---- deep_trace (deep_trace.dll) v0.3.0 ----
-deep_trace: ---- deep_trace (deep_trace_64.dll) v0.3.0 ----
+deep_trace: ---- deep_trace (deep_trace.dll) v0.4.0 ----
+deep_trace: ---- deep_trace (deep_trace_64.dll) v0.4.0 ----
 ```
+
+The config line logged at startup now includes `dateTime=%d` next to
+`folder="..."`, in both builds.
 
 Versions and changes are recorded in [`CHANGELOG.md`](../../CHANGELOG.md);
 provenance is in [`CREDITS.md`](../../CREDITS.md).

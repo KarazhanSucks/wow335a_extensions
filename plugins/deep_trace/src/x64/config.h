@@ -15,7 +15,8 @@ namespace deeptrace {
 
 struct Config {
     bool enabled = true;
-    char log_folder[260] = "deep_trace_64";
+    char log_folder[260] = "Logs\\Plugins";
+    bool date_time = true;
     unsigned long long max_log_bytes = 8ull * 1024ull * 1024ull;
     bool handler_table = true;
     bool warden_state = true;

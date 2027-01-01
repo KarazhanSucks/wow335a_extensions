@@ -21,7 +21,7 @@ CXXFLAGS_X64 = -std=c++17 -O2 -Wall -Wextra -m64 -ffunction-sections -fdata-sect
 LDFLAGS_X64 = -shared -static -static-libgcc -static-libstdc++ -s -Wl,--gc-sections -Wl,--enable-auto-image-base -Wl,--nxcompat -Wl,--dynamicbase -Wl,--high-entropy-va -lws2_32
 
 X86_SRC = src/x86/deep_trace.cpp src/x86/detour.cpp
-X86_DEPS = src/deep_trace_version.h src/x86/detour.h
+X86_DEPS = src/deep_trace_version.h src/common/log_paths.h src/x86/detour.h
 
 X64_SRC = src/x64/config.cpp src/x64/core.cpp src/x64/entry.cpp \
           src/x64/environment.cpp src/x64/events.cpp src/x64/freeze.cpp \
@@ -32,7 +32,8 @@ X64_SRC = src/x64/config.cpp src/x64/core.cpp src/x64/entry.cpp \
           src/x64/hook64/trampoline.cpp src/x64/hook64/hook.cpp \
           src/common/pattern.cpp src/common/detour.cpp
 X64_DEPS = src/deep_trace_version.h src/common/pattern.h src/common/detour.h \
-           src/common/plugin_names.h $(wildcard src/x64/*.h src/x64/hook64/*.h)
+           src/common/log_paths.h src/common/plugin_names.h \
+           $(wildcard src/x64/*.h src/x64/hook64/*.h)
 
 X86_DIR = bin/x86
 X64_DIR = bin/x64

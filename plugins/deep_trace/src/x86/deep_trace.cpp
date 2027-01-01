@@ -32,6 +32,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "../common/log_paths.h"
 #include "deep_trace_version.h"
 #include "detour.h"
 
@@ -101,6 +102,7 @@ static VirtualProtectFn g_vpFallback = nullptr;
 struct Config {
     bool enabled;
     char logFolder[MAX_PATH];
+    bool dateTime;
     unsigned long long maxLogBytes;
     bool handlerTable;
     bool wardenState;
@@ -1895,16 +1897,18 @@ static void LoadConfig(const char* ini) {
     g_cfg.freezeMaxSamples = 8;
     g_cfg.asyncReads = false;
     g_cfg.asyncReadThresholdMs = 20;
-    std::snprintf(g_cfg.logFolder, sizeof(g_cfg.logFolder), "deep_trace");
+    std::snprintf(g_cfg.logFolder, sizeof(g_cfg.logFolder), "Logs\\Plugins");
+    g_cfg.dateTime = true;
 
     char folder[MAX_PATH];
     folder[0] = 0;
-    GetPrivateProfileStringA("deep_trace", "LogFolder", "deep_trace",
+    GetPrivateProfileStringA("deep_trace", "LogFolder", "Logs\\Plugins",
                              folder, sizeof(folder), ini);
     if (folder[0]) {
         std::strncpy(g_cfg.logFolder, folder, sizeof(g_cfg.logFolder) - 1);
         g_cfg.logFolder[sizeof(g_cfg.logFolder) - 1] = 0;
     }
+    g_cfg.dateTime = wslogpath::ReadIniBool(ini, "deep_trace", "DateTime", true);
     g_cfg.enabled = ReadDword(ini, "Enabled", 1) != 0;
     g_cfg.maxLogBytes = ReadDword(ini, "MaxLogBytes", 8u * 1024u * 1024u);
     if (g_cfg.maxLogBytes < 64u * 1024u) g_cfg.maxLogBytes = 64u * 1024u;
@@ -1941,22 +1945,6 @@ static void LoadConfig(const char* ini) {
     }
     g_cfg.heartbeatSeconds = ReadDword(ini, "HeartbeatSeconds", 60);
     if (g_cfg.heartbeatSeconds > 3600) g_cfg.heartbeatSeconds = 3600;
-}
-
-static void MkdirAll(const char* path) {
-    char tmp[MAX_PATH];
-    size_t len = std::strlen(path);
-    if (len == 0 || len >= sizeof(tmp)) return;
-    memcpy(tmp, path, len + 1);
-    for (char* p = tmp + 1; *p; p++) {
-        if (*p == '\\' || *p == '/') {
-            char saved = *p;
-            *p = 0;
-            CreateDirectoryA(tmp, nullptr);
-            *p = saved;
-        }
-    }
-    CreateDirectoryA(tmp, nullptr);
 }
 
 // ---------------------------------------------------------------------------
@@ -1999,15 +1987,18 @@ extern "C" __declspec(dllexport) void ModuleInitialize() {
     std::snprintf(iniPath, sizeof(iniPath), "%s\\deep_trace.ini", dllDir);
     LoadConfig(iniPath);
 
-    char logDir[MAX_PATH];
-    if (g_cfg.logFolder[0] == '\\' || std::strchr(g_cfg.logFolder, ':')) {
-        std::snprintf(logDir, sizeof(logDir), "%s", g_cfg.logFolder);
-    } else {
-        std::snprintf(logDir, sizeof(logDir), "%s\\%s", dllDir, g_cfg.logFolder);
-    }
-    MkdirAll(logDir);
+    // LogFolder is resolved against the executable's folder (the game folder),
+    // not the DLL's, and defaults to Logs\Plugins\ beside it.  The log file
+    // is <LogFolder>\<stamp>_deep_trace.log when DateTime=1 (the default),
+    // or plain deep_trace.log when it is 0; every plugin in the process
+    // shares the same session stamp.
+    const wslogpath::Location location =
+        wslogpath::MakeLocation(g_cfg.logFolder, g_cfg.dateTime);
+    const std::string logFile =
+        wslogpath::FilePath(location, "deep_trace.log");
+    wslogpath::EnsureParentDirectory(logFile);
     char logPath[MAX_PATH];
-    std::snprintf(logPath, sizeof(logPath), "%s\\deep_trace.log", logDir);
+    std::snprintf(logPath, sizeof(logPath), "%s", logFile.c_str());
     g_log = CreateFileA(logPath, FILE_APPEND_DATA | SYNCHRONIZE,
                         FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
                         OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
@@ -2026,12 +2017,14 @@ extern "C" __declspec(dllexport) void ModuleInitialize() {
             DEEP_TRACE_VERSION_STRING);
     LogLine("deep_trace: ==== session started ====");
     LogLine("deep_trace: build %s %s", __DATE__, __TIME__);
-    LogLine("deep_trace: config enabled=%d folder=\"%s\" handlerTable=%d "
+    LogLine("deep_trace: config enabled=%d folder=\"%s\" dateTime=%d "
+            "handlerTable=%d "
             "wardenState=%d allocations=%d largeAllocs=%d threads=%d "
             "moduleLoads=%d sockets=%d snapshot=%d environment=%d "
             "largeAlloc=0x%X heartbeat=%lu freezes=%d freezeThreshold=%lu "
             "freezeStack=%lu freezeSamples=%lu asyncReads=%d asyncThreshold=%lu",
-            (int)g_cfg.enabled, g_cfg.logFolder, (int)g_cfg.handlerTable,
+            (int)g_cfg.enabled, g_cfg.logFolder, (int)g_cfg.dateTime,
+            (int)g_cfg.handlerTable,
             (int)g_cfg.wardenState, (int)g_cfg.allocations,
             (int)g_cfg.largeAllocations,
             (int)g_cfg.threads, (int)g_cfg.moduleLoads,

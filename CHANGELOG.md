@@ -280,6 +280,26 @@ line of its own log (`dll_loader.log` / `dll_loader_64.log` /
 
 ## deep_trace (dual-arch plugin)
 
+### 0.4.0 — 2027-01-01
+
+- Both builds now log under `Logs\Plugins\` beside the client executable by
+  default: `<stamp>_deep_trace.log` (x86) / `<stamp>_deep_trace_64.log` (x64),
+  with the shared session timestamp (the client's start time in local time,
+  `YYYYMMDD_HHMMSS`) prefixed to the name, so each session writes its own file
+  and the loader and every plugin of one run share one prefix.
+- `LogFolder=` is now resolved against the client executable's folder (the
+  game folder) instead of the DLL's folder, and defaults to `Logs\Plugins`; an
+  absolute path is used as written. New optional key `DateTime=1|0` (default
+  `1`) turns the timestamp prefix off (`0` keeps the old plain, appended
+  `deep_trace.log` / `deep_trace_64.log`). Both builds resolve the path
+  through `src/common/log_paths.h`; the x86 build's own `MkdirAll` helper is
+  replaced by the shared `EnsureParentDirectory`. The startup config line now
+  carries `dateTime=%d` next to `folder="..."`, in both builds.
+- Config/site contract otherwise unchanged (site format version stays `1`; the
+  key count goes from 20 to 21). Plugin version bumped `0.3.0` -> `0.4.0` in
+  `plugins/deep_trace/src/deep_trace_version.h`; README, docs, both example
+  ini files and the Makefile dependency lists updated.
+
 ### 0.3.0 — 2026-12-31
 
 - Added a structural `WowClient64` `WardenClient::Process` fallback when none

@@ -46,6 +46,8 @@ bool ApplyValue(Config& config, const char* key, const char* value) {
         std::strncpy(config.log_folder, text, sizeof config.log_folder - 1);
         config.log_folder[sizeof config.log_folder - 1] = '\0';
         TrimEnd(config.log_folder);
+    } else if (EqualsNoCase(key, "DateTime")) {
+        config.date_time = ParseBool(value);
     } else if (EqualsNoCase(key, "MaxLogBytes")) {
         config.max_log_bytes = ParseNumber(value);
     } else if (EqualsNoCase(key, "LogHandlerTable")) {
@@ -167,7 +169,7 @@ int ParseIniText(const char* text, size_t size, Config& config) {
 
 void Finalize(Config& config) {
     if (config.log_folder[0] == '\0') {
-        std::strncpy(config.log_folder, "deep_trace_64",
+        std::strncpy(config.log_folder, "Logs\\Plugins",
                      sizeof config.log_folder - 1);
         config.log_folder[sizeof config.log_folder - 1] = '\0';
     }

@@ -533,6 +533,23 @@ line of its own log (`dll_loader.log` / `dll_loader_64.log` /
 
 ## global_wtf (x64 plugin)
 
+### 0.2.0 — 2027-01-01
+
+- The plugin log now goes to `Logs\Plugins\` under the client executable's
+  folder by default, named `<stamp>_global_wtf_64.log` with the shared session
+  timestamp (the client's start time in local time, `YYYYMMDD_HHMMSS`), so the
+  loader and every plugin of one client run share one prefix.
+- New optional `global_wtf_64.ini` beside the DLL (also staged by `make
+  dist-x64`): `[global_wtf]` `LogFolder=` moves the tree (relative to the
+  client executable's folder, or absolute; default `Logs\Plugins`) and
+  `DateTime=1|0` (default `1`) turns the timestamp prefix off. The plugin now
+  derives its ini name from its own module file name (`src/common/plugin_names.h`)
+  and resolves the log path through `src/common/log_paths.h`; the startup
+  banner is followed by a `log file: ...` line.
+- Plugin version bumped `0.1.0` -> `0.2.0` in
+  `plugins/global_wtf/src/global_wtf_version.h` (MINOR: new optional config
+  keys; site format version stays `1`); README and docs updated.
+
 ### 0.1.0 — 2026-12-26
 
 - Initial versioned release of the 64-bit-only `global_wtf` plugin

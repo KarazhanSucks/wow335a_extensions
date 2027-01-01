@@ -14,9 +14,12 @@ The plugin builds one 64-bit x86-64 DLL:
 | File | Kind | Role |
 |---|---|---|
 | `bin/x64/global_wtf_64.dll` | plugin DLL | Loaded by [`loaders/x64`](../loaders/x64.md) (`VCRUNTIME140_1.dll`) from `plugins_64.ini`. Redirects the client's account-name string copy to `"global"` so all accounts share `WTF\Account\global\` for addon `SavedVariables`. |
+| `bin/x64/global_wtf_64.ini` | example config | Optional logging settings (`LogFolder=`, `DateTime=`). |
 
-There is no config file and no 32-bit build in this component: the plugin takes
-no settings and logs to `global_wtf_64.log` beside the DLL.
+There is no 32-bit build in this component. The plugin takes no behaviour
+settings; the optional `global_wtf_64.ini` beside the DLL only moves its log
+and turns the session-timestamp prefix off. By default it logs to
+`<exe>\Logs\Plugins\<stamp>_global_wtf_64.log`.
 
 The plugin is **64-bit only** and handles both 64-bit client families:
 Waystone (`Waystone.exe` / `Wow64.exe`) and `WowClient64.exe`. It is a fresh
@@ -42,7 +45,8 @@ touch.
 
 ```text
 plugins/global_wtf/
-├── Makefile                  # MinGW-w64 x86_64 build (bin/x64/global_wtf_64.dll)
+├── Makefile                  # MinGW-w64 x86_64 build (bin/x64/global_wtf_64.dll + .ini)
+├── global_wtf_64.ini         # example logging config (LogFolder / DateTime)
 ├── README.md                 # quick start
 └── src/
     ├── global_wtf.cpp        # signature, verification, install, ModuleInitialize
@@ -50,7 +54,9 @@ plugins/global_wtf/
     ├── hook.S                # x86-64 stub the SStrCopy call is redirected to
     └── common/
         ├── detour.h/.cpp     # near-thunk allocation, jmp installation (+ install lock)
+        ├── log_paths.h       # shared log-location rule (Logs\Plugins + session stamp)
         ├── pattern.h/.cpp    # wildcard byte-pattern compile/scan
+        ├── plugin_names.h    # config/log names derived from the module file name
         └── log.h             # wslog logger (file + OutputDebugStringA)
 ```
 
@@ -61,7 +67,9 @@ plugins/global_wtf/
 | `src/global_wtf_version.h` | Plugin semantic version (`GLOBAL_WTF_VERSION_*`) and site format version (`GLOBAL_WTF_SITE_FORMAT_VERSION`) |
 | `src/common/detour.cpp` | `RelativeTarget`, `AllocateNear`, `AllocateThunk`, `InstallJump`, `RestoreBytes`, cross-DLL install mutex |
 | `src/common/pattern.cpp` | Signature compile/scan over the host `.text` section |
-| `src/common/log.h` | `wslog` logger: timestamped lines appended to `global_wtf_64.log`, mirrored to `OutputDebugStringA` |
+| `src/common/log.h` | `wslog` logger: timestamped lines appended to the resolved log file, mirrored to `OutputDebugStringA` |
+| `src/common/log_paths.h` | `wslogpath` log-location rule: default `Logs\Plugins\`, session stamp, `LogFolder` / `DateTime` keys (identical copy in every component) |
+| `src/common/plugin_names.h` | `wsplugin` helpers deriving the `.ini` name from the DLL's own file name |
 
 The pattern engine, logger and detour machinery are small self-contained
 helpers vendored into `src/common/` so the component has no external
@@ -125,8 +133,8 @@ Everything lives in `src/global_wtf_version.h`:
 
 | Macro | Meaning |
 |---|---|
-| `GLOBAL_WTF_VERSION_MAJOR` / `MINOR` / `PATCH` | Semantic version of the plugin (currently `0.1.0`). |
-| `GLOBAL_WTF_VERSION_STRING` | `"0.1.0"` — the same version as a string. |
+| `GLOBAL_WTF_VERSION_MAJOR` / `MINOR` / `PATCH` | Semantic version of the plugin (currently `0.2.0`). |
+| `GLOBAL_WTF_VERSION_STRING` | `"0.2.0"` — the same version as a string. |
 | `GLOBAL_WTF_SITE_FORMAT_VERSION` | Version of the site/model contract (currently `1`): the Waystone/WowClient64 copy shapes, the `0x500` limit and the zero-init destination check. |
 
 What the version follows (semantic versioning):
@@ -147,7 +155,7 @@ Where the version shows up:
 - The first line of every `global_wtf_64.log`:
 
   ```text
-  [YYYY-MM-DD HH:MM:SS] [INFO] ---- global wtf (global_wtf_64.dll) v0.1.0 ----
+  [YYYY-MM-DD HH:MM:SS] [INFO] ---- global wtf (global_wtf_64.dll) v0.2.0 ----
   ```
 
 - `CHANGELOG.md` at the repository root holds one entry per plugin version
@@ -301,8 +309,10 @@ The exported entry point is:
 extern "C" __declspec(dllexport) void ModuleInitialize(HMODULE self);
 ```
 
-It derives the log path from `self` (`global_wtf_64.log` beside the DLL),
-resolves the site, installs the detour, and logs the result. `DllMain` does
+It resolves the log path through `log_paths.h` (default
+`<exe>\Logs\Plugins\<stamp>_global_wtf_64.log`, moved by `[global_wtf]`
+`LogFolder=` / `DateTime=0` in `global_wtf_64.ini` beside the DLL), resolves
+the site, installs the detour, and logs the result. `DllMain` does
 not patch; the loader in `loaders/x64` calls `ModuleInitialize` with the
 module handle. A second call after a successful install finds the site's
 signature gone (the `call` is now `E9 ...`) and logs that it was not found
@@ -312,8 +322,12 @@ without corrupting anything.
 
 ## 7. Logging and diagnostics
 
-Header-only `wslog` (`src/common/log.h`) appends timestamped lines to
-`global_wtf_64.log` beside the DLL and mirrors them to `OutputDebugStringA`:
+Header-only `wslog` (`src/common/log.h`) appends timestamped lines to the
+resolved log file and mirrors them to `OutputDebugStringA`. The path comes
+from `src/common/log_paths.h` (§7.1): `Logs\Plugins\` under the client
+executable's folder by default, with the shared session stamp prefixed
+(`<stamp>_global_wtf_64.log`); `[global_wtf]` `LogFolder=` and `DateTime=0`
+in `global_wtf_64.ini` beside the DLL move it and drop the prefix.
 
 ```text
 [YYYY-MM-DD HH:MM:SS] [LEVEL] message
@@ -325,13 +339,28 @@ the file is reopened per line so a crash cannot lose buffered output.
 Typical successful install:
 
 ```text
-[2026-12-26 10:03:13] [INFO] ---- global wtf (global_wtf_64.dll) v0.1.0 ----
+[2026-12-26 10:03:13] [INFO] ---- global wtf (global_wtf_64.dll) v0.2.0 ----
+[2026-12-26 10:03:13] [INFO] log file: C:\Games\Waystone\Logs\Plugins\20261226_100313_global_wtf_64.log
 [2026-12-26 10:03:13] [INFO] account-name copy found at RVA 0x36643F (Waystone spelling)
 [2026-12-26 10:03:13] [INFO] addon path buffer at 00007FF7A03A90 (11 readers)
 [2026-12-26 10:03:13] [INFO] redirecting SStrCopy at 00007FF7A36644F -> 00007FF7A1902F0
 [2026-12-26 10:03:13] [INFO] installed: the account name becomes "global" for addon paths; addons now read and write WTF\Account\global
 [2026-12-26 10:03:13] [INFO] note: existing SavedVariables are not migrated -- copy WTF\Account\<account> to WTF\Account\global before the first run, or the addons will start from defaults
 ```
+
+### 7.1 Log location
+
+Every component resolves its log path with the same header-only rule
+(`src/common/log_paths.h`, namespace `wslogpath`):
+
+- Default folder `<executable directory>\Logs\Plugins`, created on demand.
+- `[global_wtf]` in the optional `global_wtf_64.ini` beside the DLL:
+  `LogFolder=<folder>` (relative to the client executable's folder, or
+  absolute; default `Logs\Plugins`) and `DateTime=1|0` (default `1`; `1`
+  prepends the session stamp to the log file name, `0` writes the plain
+  `global_wtf_64.log`). A missing file or key means the default.
+- The session stamp is the client process creation time in local time
+  (`YYYYMMDD_HHMMSS`), identical for the loader and every plugin of one run.
 
 Failure lines explain the refusal: signature not found (`the account-name
 copy was not found -- the client layout has changed`), ambiguous match (lists

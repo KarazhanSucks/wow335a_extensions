@@ -17,9 +17,9 @@
 #define GLOBAL_WTF_VERSION_H
 
 #define GLOBAL_WTF_VERSION_MAJOR 0
-#define GLOBAL_WTF_VERSION_MINOR 1
+#define GLOBAL_WTF_VERSION_MINOR 2
 #define GLOBAL_WTF_VERSION_PATCH 0
-#define GLOBAL_WTF_VERSION_STRING "0.1.0"
+#define GLOBAL_WTF_VERSION_STRING "0.2.0"
 
 // Version of the site/model contract this plugin understands: the Waystone and
 // WowClient64 account-name copy shapes, the 0x500 limit and the zero-init

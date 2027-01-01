@@ -95,7 +95,9 @@
 
 #include "common/detour.h"
 #include "common/log.h"
+#include "common/log_paths.h"
 #include "common/pattern.h"
+#include "common/plugin_names.h"
 #include "global_wtf_version.h"
 
 #include <windows.h>
@@ -360,14 +362,21 @@ bool Resolve(Site& site) {
 
 // Entry point, following the convention the x64 loader probes for.
 extern "C" __declspec(dllexport) void ModuleInitialize(HMODULE self) {
-    char dir[MAX_PATH] = {0};
-    GetModuleFileNameA(self, dir, MAX_PATH);
-    if (char* slash = strrchr(dir, '\\')) {
-        *(slash + 1) = '\0';
-    }
-    wslog::Init(std::string(dir) + "global_wtf_64.log");
+    // Log under <exe>\Logs\Plugins\ by default, named
+    // <stamp>_global_wtf_64.log with the shared session stamp.  The optional
+    // global_wtf_64.ini beside the DLL can move it ([global_wtf] LogFolder)
+    // and turn the prefix off (DateTime=0).
+    const std::string ini_path =
+        wsplugin::SiblingOfSelf(self, ".ini", "global_wtf_64");
+    const wslogpath::Location log_location =
+        wslogpath::ReadIniLocation(ini_path.c_str(), "global_wtf");
+    const std::string log_path =
+        wslogpath::FilePath(log_location, "global_wtf_64.log");
+    wslogpath::EnsureParentDirectory(log_path);
+    wslog::Init(log_path);
 
     wslog::Info("---- global wtf (global_wtf_64.dll) v" GLOBAL_WTF_VERSION_STRING " ----");
+    wslog::Info("log file: %s", log_path.c_str());
 
     Site site;
     if (!Resolve(site)) {

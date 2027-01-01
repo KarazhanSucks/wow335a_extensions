@@ -16,6 +16,7 @@
 #include <string>
 #include "version_proxy.h"
 #include "../common/loader_version.h"
+#include "../common/log_paths.h"
 #include "../common/logger.h"
 #include "../common/manifest_parser.h"
 
@@ -95,17 +96,28 @@ DWORD WINAPI PluginLoaderThread(LPVOID lpParam) {
         return 0;
     }
 
+    std::string manifestPath = exeDir + "\\plugins.ini";
+
+    // The loader's log goes under <exe>\Logs\Plugins\ by default, named
+    // <stamp>_dll_loader.log with the shared session stamp.  The manifest can
+    // move it with a [log] section (LogFolder / DateTime); with no manifest
+    // the defaults stand.  The path is resolved before the first log line so
+    // every line lands in the session's own file.
+    const wslogpath::Location logLocation =
+        wslogpath::ReadIniLocation(manifestPath.c_str(), "log");
+    const std::string logPath =
+        wslogpath::FilePath(logLocation, "dll_loader.log");
+    wslogpath::EnsureParentDirectory(logPath);
+    Logger::Init(logPath);
+    Logger::Log("==================================================");
+    Logger::Log("WoW 3.3.5a DLL Proxy Loader Initialized (version.dll) v" LOADER_VERSION_STRING);
+    Logger::Log("log file: " + logPath);
+    Logger::Log("Game Directory: " + exeDir);
+
     // Ensure working directory and DLL search path match the WoW game folder
     SetCurrentDirectoryA(exeDir.c_str());
     SetDllDirectoryA(exeDir.c_str());
 
-    std::string logPath = exeDir + "\\dll_loader.log";
-    Logger::Init(logPath);
-    Logger::Log("==================================================");
-    Logger::Log("WoW 3.3.5a DLL Proxy Loader Initialized (version.dll) v" LOADER_VERSION_STRING);
-    Logger::Log("Game Directory: " + exeDir);
-
-    std::string manifestPath = exeDir + "\\plugins.ini";
     Logger::Log("Reading plugin manifest: " + manifestPath);
 
     std::vector<ManifestParser::PluginEntry> plugins = ManifestParser::LoadManifest(manifestPath, exeDir);

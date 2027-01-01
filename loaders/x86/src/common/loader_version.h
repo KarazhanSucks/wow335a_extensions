@@ -16,12 +16,13 @@
 #define LOADER_VERSION_H
 
 #define LOADER_VERSION_MAJOR 0
-#define LOADER_VERSION_MINOR 1
+#define LOADER_VERSION_MINOR 2
 #define LOADER_VERSION_PATCH 0
-#define LOADER_VERSION_STRING "0.1.0"
+#define LOADER_VERSION_STRING "0.2.0"
 
-// Version of the plugins.ini contract: the [plugins] section, key = value
-// entries and the dll:EntryPoint suffix. Increment on breaking changes.
+// Version of the plugins.ini contract: the [plugins] and [log] sections,
+// key = value entries and the dll:EntryPoint suffix. Increment on breaking
+// changes.
 #define LOADER_MANIFEST_VERSION 1
 
 #endif // LOADER_VERSION_H

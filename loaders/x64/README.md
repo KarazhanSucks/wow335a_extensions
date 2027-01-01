@@ -9,7 +9,7 @@ outside the loader lock.
 
 > Full implementation reference: [`../../docs/loaders/x64.md`](../../docs/loaders/x64.md).
 > See [`../../CREDITS.md`](../../CREDITS.md).
-> Current loader version: **0.2.0** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
+> Current loader version: **0.3.0** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
 
 ## Why `VCRUNTIME140_1.dll`
 
@@ -47,9 +47,9 @@ The build produces two files in `bin/`:
 - **`plugins_64.ini`** — the manifest shipped with the build; its `[log]`
   section configures the loader's own log and its `[plugins]` section already
   lists the first-party 64-bit plugins under `plugins\` (`global_wtf`,
-  `mail_fix`, `billy_fixes`, `deep_trace`, `crash_log`, `wow_sqlite`,
-  `awesome_wotlk`). Edit it to enable or disable plugins and to add your own
-  in load order.
+  `mail_fix`, `billy_fixes`, `deep_trace`, `crash_log`, `wow_sqlite`). The
+  `awesome_wotlk` entry is listed commented out as optional. Edit it to
+  enable or disable plugins and to add your own in load order.
 
 ## Install
 
@@ -66,8 +66,15 @@ billy_fixes  = plugins\billy_fixes_64.dll
 deep_trace   = plugins\deep_trace_64.dll
 crash_log    = plugins\crash_log_64.dll
 wow_sqlite   = plugins\wow_sqlite_64.dll
-awesome_wotlk = plugins\awesome_wotlk_64.dll
+
+; optional, commented out by default:
+; awesome_wotlk = plugins\awesome_wotlk_64.dll
 ```
+
+`awesome_wotlk` ships disabled: the port is obsolete against the released
+`WowClient64` executables, which ship equivalent fixes themselves. Its DLL
+and ini are still staged under `plugins\` by `make dist-x64`; uncomment the
+line to load them (for example on the other 64-bit client target).
 
 The loader's own log is configured by the `[log]` section right above
 `[plugins]`:
@@ -133,11 +140,11 @@ that hook overlapping client internals one at a time.
 ## Versioning
 
 The loader version is defined in `src/common/loader_version.h`
-(`0.2.0`, manifest format `1`) and printed in the first line of
+(`0.3.0`, manifest format `1`) and printed in the first line of
 `<stamp>_dll_loader_64.log`:
 
 ```text
-[YYYY-MM-DD HH:MM:SS] [INFO] --- VCRUNTIME140_1.dll proxy/loader (x64) v0.2.0 ---
+[YYYY-MM-DD HH:MM:SS] [INFO] --- VCRUNTIME140_1.dll proxy/loader (x64) v0.3.0 ---
 ```
 
 Changes are recorded in [`../../CHANGELOG.md`](../../CHANGELOG.md).

@@ -737,6 +737,20 @@ default with the shared session stamp as a prefix (`dll_loader.log` /
 
 ## x64 loader
 
+### 0.3.0 — 2027-01-01
+
+- `plugins_64.ini` now ships with the `awesome_wotlk` entry commented out as
+  optional (`; awesome_wotlk = plugins\awesome_wotlk_64.dll`). The port is
+  obsolete against the released `WowClient64` executables, which ship
+  equivalent fixes themselves, so loading it by default was wrong there. The
+  DLL and its `awesome_wotlk_64.ini` are still staged under `plugins\` by
+  `make dist-x64`; uncomment the line to load them (for example on the other
+  64-bit client target). The manifest format (`1`) and loader behaviour are
+  unchanged; an existing manifest that lists `awesome_wotlk` keeps loading it.
+- Loader version bumped `0.2.0` -> `0.3.0` in
+  `loaders/x64/src/common/loader_version.h` (MINOR: backwards-compatible
+  shipped-config behaviour change); README and docs updated.
+
 ### 0.2.0 — 2027-01-01
 
 - The loader log now goes to `Logs\Plugins\` under the client executable's

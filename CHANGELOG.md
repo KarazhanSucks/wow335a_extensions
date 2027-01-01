@@ -365,6 +365,20 @@ default with the shared session stamp as a prefix (`dll_loader.log` /
 
 ## deep_trace (dual-arch plugin)
 
+### 0.5.0 — 2027-01-01
+
+- The shipped `deep_trace.ini` / `deep_trace_64.ini` now set `Enabled=1` (the
+  compiled default), so the plugin installs its hooks and writes its
+  `Logs\Plugins\<stamp>_deep_trace.log` / `<stamp>_deep_trace_64.log` out of
+  the box instead of logging only a banner. Set `Enabled=0` to load the DLL
+  without installing hooks (it then logs only its banner). The `Log*` keys
+  are unchanged (`LogLargeAllocations`, `LogFreezes` and `LogAsyncReads` stay
+  at their compiled default `0`).
+- Plugin version bumped `0.4.0` -> `0.5.0` in
+  `plugins/deep_trace/src/deep_trace_version.h` (MINOR: shipped-config
+  behaviour change; config/site format version stays `1`, key count stays
+  21); README and docs updated.
+
 ### 0.4.0 — 2027-01-01
 
 - Both builds now log under `Logs\Plugins\` beside the client executable by

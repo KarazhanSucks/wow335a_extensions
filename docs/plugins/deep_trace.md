@@ -183,14 +183,15 @@ runtime `msvcrt.dll` or UCRT `api-ms-win-crt-*` set).
    opened in append mode (`OPEN_ALWAYS`) and capped by `MaxLogBytes`; with
    `DateTime=0` delete or rename the old log before a run.
 
-The shipped ini files are the normal-play profile (`Enabled=0`): the DLL logs
-its banner and installs no hooks.
+The shipped ini files set `Enabled=1` (the compiled default), so the tracer
+installs its hooks and logs out of the box. With `Enabled=0` the DLL logs
+only its banner and installs no hooks.
 
 ### `[deep_trace]` keys (identical in both builds)
 
 | Key | Default | Clamp / meaning |
 |---|---|---|
-| `Enabled` | `0` | `1` installs the tracer hooks and starts the log worker |
+| `Enabled` | `1` | `1` installs the tracer hooks and starts the log worker; `0` installs no hooks and logs only the banner |
 | `LogFolder` | `Logs\Plugins` | relative to the client executable's folder, or absolute; log file is `<LogFolder>\deep_trace.log` (x86) / `deep_trace_64.log` (x64) |
 | `DateTime` | `1` | prepend the shared session timestamp (`YYYYMMDD_HHMMSS`) to the log file name; `0` = plain name (appended across runs) |
 | `MaxLogBytes` | `8388608` | 64 KiB … 256 MiB cap for one session |
@@ -344,13 +345,13 @@ Both builds resolve the log path with the shared header-only rule
 ## 8. Versioning
 
 `src/deep_trace_version.h` defines the shared plugin version
-(`DEEP_TRACE_VERSION_*`, currently `0.4.0`) and the config/site contract
+(`DEEP_TRACE_VERSION_*`, currently `0.5.0`) and the config/site contract
 version (`DEEP_TRACE_SITE_FORMAT_VERSION`, currently `1`). The banner is the
 first line of the log in both builds:
 
 ```text
-deep_trace: ---- deep_trace (deep_trace.dll) v0.4.0 ----
-deep_trace: ---- deep_trace (deep_trace_64.dll) v0.4.0 ----
+deep_trace: ---- deep_trace (deep_trace.dll) v0.5.0 ----
+deep_trace: ---- deep_trace (deep_trace_64.dll) v0.5.0 ----
 ```
 
 The config line logged at startup now includes `dateTime=%d` next to

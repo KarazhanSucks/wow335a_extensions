@@ -7,7 +7,7 @@ functions, attributing every event to `module+offset`. It never sends packets,
 never patches client state and never dumps module code.
 
 > Full implementation reference: [`../../docs/plugins/deep_trace.md`](../../docs/plugins/deep_trace.md).
-> Current plugin version: **0.4.0** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
+> Current plugin version: **0.5.0** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
 
 ## Deliverables
 
@@ -33,9 +33,10 @@ or absolute) and `DateTime=0` writes the plain log name instead.
      `deep_trace = plugins\deep_trace.dll` in `plugins.ini`.
    - 64-bit: `bin/x64/deep_trace_64.dll`, `bin/x64/deep_trace_64.ini`, list
      `deep_trace = plugins\deep_trace_64.dll` in `plugins_64.ini`.
-2. The shipped ini is the normal-play profile (`Enabled=0`): the plugin logs
-   one banner and installs no hooks. Set `Enabled=1` and the `Log*` keys you
-   need before a trace run.
+2. The shipped ini ships `Enabled=1` (the compiled default), so the plugin
+   installs its hooks and writes its log out of the box. Set `Enabled=0` to
+   load the DLL without installing hooks; it then logs only its banner. Pick
+   the `Log*` keys you need before a trace run.
 3. With the default `DateTime=1` each session writes its own stamped log
    file; with `DateTime=0` the log is appended to, so delete or rename the old
    file before a run.
@@ -80,12 +81,12 @@ and in the example ini files.
 
 ## Versioning
 
-Both builds share `src/deep_trace_version.h` (`0.4.0`, config/site format `1`).
+Both builds share `src/deep_trace_version.h` (`0.5.0`, config/site format `1`).
 The version is printed in the first line of the log:
 
 ```text
-[YYYY-MM-DD HH:MM:SS.mmm] deep_trace: ---- deep_trace (deep_trace.dll) v0.4.0 ----
-[YYYY-MM-DD HH:MM:SS.mmm] deep_trace: ---- deep_trace (deep_trace_64.dll) v0.4.0 ----
+[YYYY-MM-DD HH:MM:SS.mmm] deep_trace: ---- deep_trace (deep_trace.dll) v0.5.0 ----
+[YYYY-MM-DD HH:MM:SS.mmm] deep_trace: ---- deep_trace (deep_trace_64.dll) v0.5.0 ----
 ```
 
 Changes are recorded in [`../../CHANGELOG.md`](../../CHANGELOG.md).

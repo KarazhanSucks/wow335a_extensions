@@ -54,7 +54,8 @@ plugins/mail_fix/
     ├── mail_fix_version.h    # plugin version + site format version
     └── common/
         ├── pattern.h/.cpp    # wildcard byte-pattern compile/scan + CodeSection
-        ├── plugin_names.h    # config/log paths derived from the DLL's own name
+        ├── plugin_names.h    # config/log names derived from the DLL's own name
+        ├── log_paths.h       # shared log-location rule (Logs\Plugins + stamp)
         └── log.h             # wslog logger (file + OutputDebugStringA)
 ```
 
@@ -65,8 +66,9 @@ plugins/mail_fix/
 | `src/mail_fix_core.h` | `kSignature`, offsets/lengths, `Config`/`Outcome`/`Buffer`/`Result` |
 | `src/mail_fix_version.h` | plugin semantic version (`MAIL_FIX_VERSION_*`) and site format version (`MAIL_FIX_SITE_FORMAT_VERSION`) |
 | `src/common/pattern.cpp` | signature compile/scan over the host `.text` section |
-| `src/common/plugin_names.h` | `mail_fix_64.ini` / `mail_fix_64.log` derived from the DLL path |
-| `src/common/log.h` | `wslog` logger: timestamped lines appended to `mail_fix_64.log`, mirrored to `OutputDebugStringA` |
+| `src/common/plugin_names.h` | `mail_fix_64.ini` / `mail_fix_64.log` names derived from the DLL path |
+| `src/common/log_paths.h` | `wslogpath` log-location rule: default `Logs\Plugins\`, session stamp, `LogFolder` / `DateTime` keys (identical copy in every component) |
+| `src/common/log.h` | `wslog` logger: timestamped lines appended to the resolved log file, mirrored to `OutputDebugStringA` |
 
 The pattern engine, logger and name helpers are small self-contained helpers
 vendored into `src/common/` so the component has no external dependencies. No
@@ -129,8 +131,8 @@ Everything lives in `src/mail_fix_version.h`:
 
 | Macro | Meaning |
 |---|---|
-| `MAIL_FIX_VERSION_MAJOR` / `MINOR` / `PATCH` | Semantic version of the plugin (currently `0.1.0`). |
-| `MAIL_FIX_VERSION_STRING` | `"0.1.0"` — the same version as a string. |
+| `MAIL_FIX_VERSION_MAJOR` / `MINOR` / `PATCH` | Semantic version of the plugin (currently `0.2.0`). |
+| `MAIL_FIX_VERSION_STRING` | `"0.2.0"` — the same version as a string. |
 | `MAIL_FIX_SITE_FORMAT_VERSION` | Version of the site/model contract (currently `1`): the 23-byte signature, the adjacent-field stores, the in-flight guard shape, the `0xEA60` stock immediate and the `CooldownMs` range. |
 
 What the version follows (semantic versioning):
@@ -148,7 +150,7 @@ runtime.
 
 Where the version shows up:
 
-- The first line of every `mail_fix_64.log`:
+- The first line of every `<stamp>_mail_fix_64.log`:
 
   ```text
   [YYYY-MM-DD HH:MM:SS] [INFO] ---- mail fix (mail_fix_64.dll) v0.1.0 ----
@@ -272,6 +274,8 @@ key and logs what it read. `Enabled` and `DryRun` accept `1`/`0` as well as
 | `Enabled` | `1` | `0` = scan nothing and patch nothing |
 | `DryRun` | `0` | `1` = locate, verify and log; write nothing |
 | `CooldownMs` | `1000` | milliseconds added to the current time; `1..600000` |
+| `LogFolder` | `Logs\Plugins` | log folder, relative to the client executable's folder (or absolute) |
+| `DateTime` | `1` | prepend the shared session timestamp (`YYYYMMDD_HHMMSS`) to the log file name |
 
 `CooldownMs=1` is exact parity with the stock file patch. `1000` is the
 documented safety floor: it still lets an open mailbox refresh within a
@@ -290,15 +294,21 @@ The exported entry point is:
 extern "C" __declspec(dllexport) void ModuleInitialize(HMODULE self);
 ```
 
-It derives the config and log paths from `self` (`mail_fix_64.ini` /
-`mail_fix_64.log` beside the DLL), initialises the logger, reads the config,
+It derives the config name from `self` (`mail_fix_64.ini` beside the DLL),
+resolves the log path through `log_paths.h` (`Logs\Plugins\<stamp>_mail_fix_64.log`
+by default, moved by `[mail_fix]` `LogFolder=` / `DateTime=0`), initialises the
+logger, reads the config,
 resolves the host `.text` via `pattern::CodeSection`, and calls
 `mailfix::Apply()`. `DllMain` does nothing; the loader in `loaders/x64` calls
 `ModuleInitialize` with the module handle from its worker thread outside the
 loader lock.
 
-Header-only `wslog` (`src/common/log.h`) appends timestamped lines to
-`mail_fix_64.log` beside the DLL and mirrors them to `OutputDebugStringA`:
+Header-only `wslog` (`src/common/log.h`) appends timestamped lines to the
+resolved log file and mirrors them to `OutputDebugStringA`. The path comes
+from `src/common/log_paths.h` (§7.1): `Logs\Plugins\` under the client
+executable's folder by default, with the shared session timestamp prefixed
+(`<stamp>_mail_fix_64.log`); `[mail_fix]` `LogFolder=` and `DateTime=0` in
+`mail_fix_64.ini` move it and drop the prefix:
 
 ```text
 [YYYY-MM-DD HH:MM:SS] [LEVEL] message
@@ -310,7 +320,8 @@ the file is reopened per line so a crash cannot lose buffered output.
 Typical successful patch:
 
 ```text
-[2026-12-26 10:25:00] [INFO] ---- mail fix (mail_fix_64.dll) v0.1.0 ----
+[2026-12-26 10:25:00] [INFO] ---- mail fix (mail_fix_64.dll) v0.2.0 ----
+[2026-12-26 10:25:00] [INFO] log file: C:\Games\Waystone\Logs\Plugins\20261226_102500_mail_fix_64.log
 [2026-12-26 10:25:00] [INFO] [mail_fix] Enabled=1 DryRun=0 CooldownMs=1000 (C:\Games\Waystone\mail_fix_64.ini)
 [2026-12-26 10:25:00] [INFO] host .text at 00007FF7A0100000 (7340032 bytes, RVA 0x1000)
 [2026-12-26 10:25:00] [INFO] mail throttle signature matched once at .text offset 0x4C1F9D (RVA 0x4C2F9D)
@@ -328,6 +339,20 @@ immediate, dry-run result, or a `VirtualProtect`/write-verification failure.
 `ToString(Outcome)` names the final outcome.
 
 ---
+
+### 7.1 Log location
+
+Every component resolves its log path with the same header-only rule
+(`src/common/log_paths.h`, namespace `wslogpath`):
+
+- Default folder `<executable directory>\Logs\Plugins`, created on demand.
+- `[mail_fix]` in `mail_fix_64.ini`: `LogFolder=<folder>` (relative to the
+  client executable's folder, or absolute; default `Logs\Plugins`) and
+  `DateTime=1|0` (default `1`; `1` prepends the session stamp to the log file
+  name, `0` writes the plain `mail_fix_64.log`). A missing file or key means
+  the default.
+- The session stamp is the client process creation time in local time
+  (`YYYYMMDD_HHMMSS`), identical for the loader and every plugin of one run.
 
 ## 8. Compatibility and constraints
 

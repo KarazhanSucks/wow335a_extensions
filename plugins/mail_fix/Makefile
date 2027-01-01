@@ -16,7 +16,7 @@ LDFLAGS = -shared -static -static-libgcc -static-libstdc++ -s -Wl,--gc-sections 
 BIN_DIR = bin
 OUT_DIR = $(BIN_DIR)/x64
 SRC = src/mail_fix.cpp src/mail_fix_core.cpp src/common/pattern.cpp
-DEPS = src/mail_fix_version.h src/mail_fix_core.h src/common/log.h src/common/pattern.h src/common/plugin_names.h
+DEPS = src/mail_fix_version.h src/mail_fix_core.h src/common/log.h src/common/log_paths.h src/common/pattern.h src/common/plugin_names.h
 
 TARGET_DLL = $(OUT_DIR)/mail_fix_64.dll
 TARGET_INI = $(OUT_DIR)/mail_fix_64.ini

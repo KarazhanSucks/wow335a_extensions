@@ -37,6 +37,8 @@
 //   Enabled=1        ; 0 = do nothing at all
 //   DryRun=0         ; 1 = locate and log, write nothing
 //   CooldownMs=1000  ; 1..600000; 1 is exact parity with stock patch #39
+//   LogFolder=Logs\Plugins  ; relative to the client exe's folder, or absolute
+//   DateTime=1       ; 1 = <stamp>_mail_fix_64.log under LogFolder, 0 = plain
 //
 // Missing file, missing key, or malformed/out-of-range value falls back to the
 // compiled-in default and says so in mail_fix_64.log.
@@ -50,6 +52,7 @@
 #include <string>
 
 #include "common/log.h"
+#include "common/log_paths.h"
 #include "common/pattern.h"
 #include "common/plugin_names.h"
 #include "mail_fix_core.h"
@@ -68,13 +71,21 @@ constexpr char kFallbackStem[] = "mail_fix_64";
 extern "C" __declspec(dllexport) void ModuleInitialize(HMODULE self) {
     const std::string iniPath =
         wsplugin::SiblingOfSelf(self, ".ini", kFallbackStem);
-    const std::string logPath =
-        wsplugin::SiblingOfSelf(self, ".log", kFallbackStem);
+    // Log under <exe>\Logs\Plugins\ by default, named
+    // <stamp>_mail_fix_64.log with the shared session stamp; [mail_fix]
+    // LogFolder / DateTime in mail_fix_64.ini move it and turn the prefix off.
+    const wslogpath::Location logLocation =
+        wslogpath::ReadIniLocation(iniPath.c_str(), "mail_fix");
+    const std::string logName =
+        wsplugin::SelfStem(self, kFallbackStem) + ".log";
+    const std::string logPath = wslogpath::FilePath(logLocation, logName);
+    wslogpath::EnsureParentDirectory(logPath);
     const std::string directory = wsplugin::DirectoryOf(wsplugin::SelfPath(self));
     wslog::Init(logPath);
 
     wslog::Info("---- mail fix (mail_fix_64.dll) v" MAIL_FIX_VERSION_STRING
                 " ----");
+    wslog::Info("log file: %s", logPath.c_str());
     if (directory.empty()) {
         wslog::Warn("could not resolve the plugin directory; mail_fix_64.ini and "
                     "mail_fix_64.log are relative to the working directory");

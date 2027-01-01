@@ -16,9 +16,9 @@
 #define MAIL_FIX_VERSION_H
 
 #define MAIL_FIX_VERSION_MAJOR 0
-#define MAIL_FIX_VERSION_MINOR 1
+#define MAIL_FIX_VERSION_MINOR 2
 #define MAIL_FIX_VERSION_PATCH 0
-#define MAIL_FIX_VERSION_STRING "0.1.0"
+#define MAIL_FIX_VERSION_STRING "0.2.0"
 
 // Version of the site/model contract this plugin understands: the 23-byte
 // throttle signature, the two adjacent-field stores, the in-flight guard

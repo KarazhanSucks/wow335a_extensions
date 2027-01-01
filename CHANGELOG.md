@@ -497,6 +497,21 @@ line of its own log (`dll_loader.log` / `dll_loader_64.log` /
 
 ## mail_fix (x64 plugin)
 
+### 0.2.0 — 2027-01-01
+
+- The plugin log now goes to `Logs\Plugins\` under the client executable's
+  folder by default, named `<stamp>_mail_fix_64.log` with the shared session
+  timestamp (the client's start time in local time, `YYYYMMDD_HHMMSS`), so the
+  loader and every plugin of one client run share one prefix.
+- `mail_fix_64.ini` gains two optional logging keys: `LogFolder=` moves the
+  tree (relative to the client executable's folder, or absolute; default
+  `Logs\Plugins`) and `DateTime=1|0` (default `1`) turns the timestamp prefix
+  off. The log path is resolved through `src/common/log_paths.h` and the
+  startup banner is followed by a `log file: ...` line.
+- Plugin version bumped `0.1.0` -> `0.2.0` in
+  `plugins/mail_fix/src/mail_fix_version.h` (MINOR: new optional config keys;
+  site format version stays `1`); README and docs updated.
+
 ### 0.1.0 — 2026-12-26
 
 - Initial versioned release of the 64-bit-only `mail_fix` plugin

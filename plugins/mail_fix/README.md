@@ -10,7 +10,7 @@ cooldown (default 1000 ms, minimum 1 ms).
 > Full implementation reference: [`../../docs/plugins/mail_fix.md`](../../docs/plugins/mail_fix.md).
 > Loosely based on patch #39 of St0nys-AIO-WoW-EXE-Patcher; see
 > [`../../CREDITS.md`](../../CREDITS.md).
-> Current plugin version: **0.1.0** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
+> Current plugin version: **0.2.0** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
 
 ## Deliverable
 
@@ -23,7 +23,11 @@ The build produces a 64-bit DLL and an optional example config in `bin/x64/`:
   [`mail_fix_64.ini`](mail_fix_64.ini). Optional: without it the compiled-in
   defaults (`Enabled=1`, `DryRun=0`, `CooldownMs=1000`) apply.
 
-There is no 32-bit build. The plugin writes `mail_fix_64.log` beside the DLL.
+There is no 32-bit build. By default the plugin writes
+`<stamp>_mail_fix_64.log` under `Logs\Plugins\` beside the client executable
+(`<stamp>` is the shared session timestamp, the client's start time in local
+time). `LogFolder=` in `mail_fix_64.ini` moves it (relative to the executable,
+or absolute) and `DateTime=0` writes the plain `mail_fix_64.log`.
 
 ## Install
 
@@ -37,8 +41,9 @@ There is no 32-bit build. The plugin writes `mail_fix_64.log` beside the DLL.
 mail_fix = plugins\mail_fix_64.dll
 ```
 
-3. Start the client. `mail_fix_64.log` records the resolved site, the
-   structural checks, the old/new immediate and the outcome.
+3. Start the client. `<stamp>_mail_fix_64.log` under `Logs\Plugins\`
+   records the resolved site, the structural checks, the old/new immediate and
+   the outcome.
 
 ## Configuration
 
@@ -49,6 +54,8 @@ mail_fix = plugins\mail_fix_64.dll
 | `Enabled` | `1` | `0` = scan nothing and patch nothing |
 | `DryRun` | `0` | `1` = locate, verify and log; write nothing |
 | `CooldownMs` | `1000` | milliseconds added to the current time; `1..600000` |
+| `LogFolder` | `Logs\Plugins` | log folder, relative to the client executable's folder (or absolute) |
+| `DateTime` | `1` | prepend the shared session timestamp (`YYYYMMDD_HHMMSS`) to the log file name |
 
 `CooldownMs=1` is exact parity with the stock file patch; `1000` is the
 documented safety floor. Missing files or malformed values fall back to
@@ -65,11 +72,11 @@ the server round trip as well as by `CooldownMs`.
 
 ## Versioning
 
-The plugin version is defined in `src/mail_fix_version.h` (`0.1.0`, site
-format `1`) and printed in the first line of `mail_fix_64.log`:
+The plugin version is defined in `src/mail_fix_version.h` (`0.2.0`, site
+format `1`) and printed in the first line of `<stamp>_mail_fix_64.log`:
 
 ```text
-[YYYY-MM-DD HH:MM:SS] [INFO] ---- mail fix (mail_fix_64.dll) v0.1.0 ----
+[YYYY-MM-DD HH:MM:SS] [INFO] ---- mail fix (mail_fix_64.dll) v0.2.0 ----
 ```
 
 Changes are recorded in [`../../CHANGELOG.md`](../../CHANGELOG.md).

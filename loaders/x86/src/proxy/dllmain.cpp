@@ -7,9 +7,9 @@
 // thread reads plugins.ini, loads each entry in manifest order with
 // LoadLibraryExA(LOAD_WITH_ALTERED_SEARCH_PATH) and calls
 // its exported initializer (explicit or auto-detected from
-// kCommonInitializers) as a void __cdecl function. On MSVC the call is
-// wrapped in SEH so a faulting initializer is logged instead of killing the
-// loader thread; MinGW builds call it directly.
+// kCommonInitializers) as a void __cdecl function taking the plugin's module
+// handle. On MSVC the call is wrapped in SEH so a faulting initializer is
+// logged instead of killing the loader thread; MinGW builds call it directly.
 
 #include <windows.h>
 #include <vector>
@@ -69,19 +69,27 @@ static void InvokePluginInitializer(HMODULE hModule, const std::string& dllPath,
     if (pfnProc) {
         Logger::Log("  -> Found exported initializer: " + funcName + "(). Invoking...");
 
-        typedef void (__cdecl *InitFuncCdecl)();
-        InitFuncCdecl initFunc = reinterpret_cast<InitFuncCdecl>(pfnProc);
+        // Plugins come in two spellings of the exported initializer:
+        // ModuleInitialize() and ModuleInitialize(HMODULE), the second using
+        // the handle to locate the .ini beside the DLL.  Pass the module
+        // handle as a cdecl argument: a no-arg callee ignores the extra stack
+        // slot and the caller cleans it, so both work.
+        typedef void (__cdecl *InitFuncCdecl)(HMODULE);
+        // Go through void* so GCC does not warn about casting FARPROC
+        // (__stdcall, no parameters) to the __cdecl(HMODULE) call type.
+        InitFuncCdecl initFunc =
+            reinterpret_cast<InitFuncCdecl>(reinterpret_cast<void*>(pfnProc));
 
 #if defined(_MSC_VER)
         __try {
-            initFunc();
+            initFunc(hModule);
             Logger::Log("  -> [SUCCESS] Initializer " + funcName + "() completed successfully.");
         } __except (EXCEPTION_EXECUTE_HANDLER) {
             DWORD excCode = GetExceptionCode();
             Logger::LogError("  -> [CRASH] Exception 0x" + Logger::ToHexString(excCode) + " inside " + funcName + "()!");
         }
 #else
-        initFunc();
+        initFunc(hModule);
         Logger::Log("  -> [SUCCESS] Initializer " + funcName + "() completed successfully.");
 #endif
     } else {

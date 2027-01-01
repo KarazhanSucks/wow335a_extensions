@@ -8,7 +8,7 @@ the loader lock.
 
 > Full implementation reference: [`../../docs/loaders/x86.md`](../../docs/loaders/x86.md).
 > Loosely inspired by wow-optimize (MIT) — see [`../../CREDITS.md`](../../CREDITS.md).
-> Current loader version: **0.2.0** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
+> Current loader version: **0.2.1** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
 
 ## Components
 
@@ -24,7 +24,8 @@ The build produces two files in `bin/`:
   - Calls each plugin's exported initializer (`ModuleInitialize`, `InitMod`,
     `Initialize`, `Init`, `InitPlugin`, `InitializePlugin`, `InitModule`,
     `OnModuleLoad`, `Start`, `Entry`, `Main`) or the explicit
-    `dll:EntryPoint` from the manifest.
+    `dll:EntryPoint` from the manifest, passing the plugin's module handle as
+    a `__cdecl` argument (a no-arg initializer ignores it).
   - Logs loaded base addresses, initializer results and Win32 error codes to
     `<stamp>_dll_loader.log` under `Logs\Plugins\` beside the client by
     default (`[log]` `LogFolder=` / `DateTime=` in `plugins.ini` move it and
@@ -91,11 +92,11 @@ details.
 ## Versioning
 
 The loader version is defined in `src/common/loader_version.h`
-(`0.2.0`, manifest format `1`) and printed in the first line of
+(`0.2.1`, manifest format `1`) and printed in the first line of
 `<stamp>_dll_loader.log`:
 
 ```text
-[YYYY-MM-DD HH:MM:SS] [INFO] WoW 3.3.5a DLL Proxy Loader Initialized (version.dll) v0.2.0
+[YYYY-MM-DD HH:MM:SS] [INFO] WoW 3.3.5a DLL Proxy Loader Initialized (version.dll) v0.2.1
 ```
 
 Changes are recorded in [`../../CHANGELOG.md`](../../CHANGELOG.md).

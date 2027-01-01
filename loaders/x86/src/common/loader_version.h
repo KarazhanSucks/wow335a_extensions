@@ -17,8 +17,8 @@
 
 #define LOADER_VERSION_MAJOR 0
 #define LOADER_VERSION_MINOR 2
-#define LOADER_VERSION_PATCH 0
-#define LOADER_VERSION_STRING "0.2.0"
+#define LOADER_VERSION_PATCH 1
+#define LOADER_VERSION_STRING "0.2.1"
 
 // Version of the plugins.ini contract: the [plugins] and [log] sections,
 // key = value entries and the dll:EntryPoint suffix. Increment on breaking

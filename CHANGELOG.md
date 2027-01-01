@@ -801,6 +801,20 @@ default with the shared session stamp as a prefix (`dll_loader.log` /
 
 ## x86 loader
 
+### 0.2.1 — 2027-01-01
+
+- The exported plugin initializer is now called as
+  `void (__cdecl *)(HMODULE)` with the plugin's own module handle, so a plugin
+  that exports `ModuleInitialize(HMODULE)` can locate its `.ini` beside its
+  DLL from the handle. Previously the call passed no arguments, so such a
+  plugin received a garbage handle, missed its ini and ran on compiled
+  defaults. A no-argument `ModuleInitialize()` ignores the extra cdecl stack
+  slot and is unaffected, so existing plugins keep working. The loader log
+  line, discovery list and manifest format (`1`) are unchanged.
+- Loader version bumped `0.2.0` -> `0.2.1` in
+  `loaders/x86/src/common/loader_version.h` (PATCH: fix with no contract
+  change); README and docs updated.
+
 ### 0.2.0 — 2027-01-01
 
 - The loader log now goes to `Logs\Plugins\` under the client executable's

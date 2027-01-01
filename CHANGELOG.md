@@ -106,6 +106,16 @@ default with the shared session stamp as a prefix (`dll_loader.log` /
 
 ## wow_sqlite (dual-arch plugin)
 
+### 0.4.0 — 2027-01-01
+
+- The shipped `wow_sqlite.ini` / `wow_sqlite_64.ini` now set `Log=1`, so both
+  builds write their `Logs\Plugins\<stamp>_wow_sqlite.log` /
+  `<stamp>_wow_sqlite_64.log` out of the box (matching the compiled default the
+  ini used to override with `Log=0`). No code or contract change; `Log=0`
+  still turns the log file off.
+- Plugin version bumped `0.3.0` -> `0.4.0` in
+  `plugins/wow_sqlite/src/wow_sqlite_version.h`; README and docs updated.
+
 ### 0.3.0 — 2027-01-01
 
 - Both builds now log under `Logs\Plugins\` beside the client executable by

@@ -22,9 +22,9 @@
 #define WOW_SQLITE_VERSION_H
 
 #define WOW_SQLITE_VERSION_MAJOR 0
-#define WOW_SQLITE_VERSION_MINOR 3
+#define WOW_SQLITE_VERSION_MINOR 4
 #define WOW_SQLITE_VERSION_PATCH 0
-#define WOW_SQLITE_VERSION_STRING "0.3.0"
+#define WOW_SQLITE_VERSION_STRING "0.4.0"
 
 // Version of the config/site contract this plugin understands: the eight
 // [wow_sqlite] keys and their defaults, the WOWSQLITE_NATIVE global and opcode

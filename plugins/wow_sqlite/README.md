@@ -7,7 +7,7 @@ API. Addons that do not use it are unaffected; `LibSQLite-1.0` falls back to
 SavedVariables when the DLL is absent.
 
 > Full implementation reference: [`../../docs/plugins/wow_sqlite.md`](../../docs/plugins/wow_sqlite.md).
-> Current plugin version: **0.3.0** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
+> Current plugin version: **0.4.0** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
 
 ## Deliverables
 
@@ -62,7 +62,7 @@ compiled default):
 | key | compiled default | shipped ini | meaning |
 |---|---|---|---|
 | `Enabled` | `1` | `1` | `0` loads the DLL but never publishes the Lua global |
-| `Log` | `1` | `0` | write `wow_sqlite.log` / `wow_sqlite_64.log` (see `LogFolder`) |
+| `Log` | `1` | `1` | write `wow_sqlite.log` / `wow_sqlite_64.log` (see `LogFolder`) |
 | `RestrictToGameDir` | `1` | `1` | reject database paths that resolve outside the game folder |
 | `AllowAbsolutePaths` | `0` | `0` | opt in to drive-letter/rooted database paths |
 | `CreateDirectories` | `1` | `1` | create missing parent folders of a database path |
@@ -79,13 +79,13 @@ API), like the other keys.
 
 ## Versioning
 
-Both builds share `src/wow_sqlite_version.h` (`0.3.0`, config/site format `1`;
+Both builds share `src/wow_sqlite_version.h` (`0.4.0`, config/site format `1`;
 the Lua bridge ABI is `kAbiVersion = 1`). The version is printed in the first
 line of the plugin log:
 
 ```text
-[10:54:35.303] [wow_sqlite] ---- wow_sqlite (wow_sqlite.dll) v0.3.0 ----
-[10:54:35.324] [wow_sqlite] ---- wow_sqlite (wow_sqlite_64.dll) v0.3.0 ----
+[10:54:35.303] [wow_sqlite] ---- wow_sqlite (wow_sqlite.dll) v0.4.0 ----
+[10:54:35.324] [wow_sqlite] ---- wow_sqlite (wow_sqlite_64.dll) v0.4.0 ----
 ```
 
 Changes are recorded in [`../../CHANGELOG.md`](../../CHANGELOG.md).

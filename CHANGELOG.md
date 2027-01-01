@@ -569,6 +569,28 @@ line of its own log (`dll_loader.log` / `dll_loader_64.log` /
 
 ## x64 loader
 
+### 0.2.0 — 2027-01-01
+
+- The loader log now goes to `Logs\Plugins\` under the client executable's
+  folder by default, with the shared session timestamp prefixed to the name
+  (`<stamp>_dll_loader_64.log`, the client's start time in local time,
+  `YYYYMMDD_HHMMSS`). The stamp is computed independently by every component
+  from the process creation time, so the loader and every plugin of one
+  client run share one prefix and two sessions never share a file.
+- New `[log]` section in `plugins_64.ini`: `LogFolder=` moves the tree
+  (relative to the client executable's folder, or absolute; default
+  `Logs\Plugins`) and `DateTime=1|0` (default `1`) turns the timestamp prefix
+  off. With no manifest at all the defaults stand.
+- The log path is resolved before the first log line (after manifest
+  selection, so the manifest's `[log]` section is honoured) and the folder is
+  created on demand; the startup banner is now followed by a `log file: ...`
+  line. `src/common/log_paths.h` holds the shared rule (identical copy in
+  every component). `src/common/log.h` comment updated.
+- Loader version bumped `0.1.0` -> `0.2.0` in
+  `loaders/x64/src/common/loader_version.h` (MINOR: new optional manifest
+  key/section, no breaking change; `LOADER_MANIFEST_VERSION` stays `1`);
+  README, docs and the shipped `plugins_64.ini` updated.
+
 ### 0.1.0 — 2026-12-26
 
 - Initial versioned release of the 64-bit `VCRUNTIME140_1.dll` proxy loader,

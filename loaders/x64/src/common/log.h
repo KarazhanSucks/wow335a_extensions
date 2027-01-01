@@ -2,9 +2,10 @@
 //
 // Minimal leveled logger shared by the loader and the plugins it loads.
 //
-// Everything written here goes to two places at once: a log file next to the
-// module that opened it, and OutputDebugStringA.  That split matters during a
-// proxy-DLL port, because the two failure modes look nothing alike.  A plugin
+// Everything written here goes to two places at once: a log file (the caller
+// chooses the path; see log_paths.h for the shared location rule), and
+// OutputDebugStringA.  That split matters during a proxy-DLL port, because
+// the two failure modes look nothing alike.  A plugin
 // that refuses to load at all leaves a file nobody can read from the outside;
 // a plugin that loads and then misbehaves needs a debugger attached.  Writing
 // both costs nothing and means neither case needs a rebuild to diagnose.

@@ -41,6 +41,7 @@
 
 #include "../common/loader_version.h"
 #include "../common/log.h"
+#include "../common/log_paths.h"
 #include "vcruntime_proxy.h"
 
 #include <algorithm>
@@ -424,30 +425,6 @@ void LoadOne(const PluginEntry& entry) {
 // Runs on its own thread, created from DllMain.  See the file header.
 DWORD WINAPI PluginLoaderThread(LPVOID) {
     const std::string exeDir = ExeDirectory();
-    wslog::Init(JoinPath(exeDir, kLogFile));
-    wslog::Info("--- VCRUNTIME140_1.dll proxy/loader (x64) v" LOADER_VERSION_STRING " ---");
-    wslog::Info("host directory: %s", exeDir.c_str());
-
-    // Resolve the real System32\VCRUNTIME140_1.dll now, on this thread, after
-    // DllMain has returned and outside the loader lock.  The forwarding stubs
-    // call this lazily too; doing it here means the log records whether the
-    // system half resolved before the client has a chance to raise an
-    // exception through __CxxFrameHandler4.
-    std::string proxy_detail;
-    if (vcruntime_proxy::Init(&proxy_detail)) {
-        wslog::Info("forwarding target: %s", proxy_detail.c_str());
-    } else {
-        wslog::Error("forwarding target: %s", proxy_detail.c_str());
-    }
-
-    // Pin the working directory and the dependent-DLL search path to the game
-    // directory.  Without this a plugin that pulls in its own helpers resolves
-    // them against whatever directory the client happens to be sitting in,
-    // which on Waystone is not the one the executable lives in.
-    if (!exeDir.empty()) {
-        SetCurrentDirectoryA(exeDir.c_str());
-        SetDllDirectoryA(exeDir.c_str());
-    }
 
     // Prefer the _64 manifests; a folder shared with the 32-bit loader has
     // plugins.ini for the other side, so the legacy pair is consulted only
@@ -476,6 +453,44 @@ DWORD WINAPI PluginLoaderThread(LPVOID) {
             legacy = candidate.legacy;
             break;
         }
+    }
+
+    // The loader's log goes under <exe>\Logs\Plugins\ by default, named
+    // <stamp>_dll_loader_64.log with the shared session stamp.  The manifest
+    // it selected can move it with a [log] section (LogFolder / DateTime);
+    // with no manifest the defaults stand.  The path is resolved before the
+    // first log line so every line lands in the session's own file.
+    const std::string log_manifest =
+        manifest.empty() ? JoinPath(exeDir, kManifestIni) : manifest;
+    const wslogpath::Location log_location =
+        wslogpath::ReadIniLocation(log_manifest.c_str(), "log");
+    const std::string log_path =
+        wslogpath::FilePath(log_location, kLogFile);
+    wslogpath::EnsureParentDirectory(log_path);
+    wslog::Init(log_path);
+    wslog::Info("--- VCRUNTIME140_1.dll proxy/loader (x64) v" LOADER_VERSION_STRING " ---");
+    wslog::Info("log file: %s", log_path.c_str());
+    wslog::Info("host directory: %s", exeDir.c_str());
+
+    // Resolve the real System32\VCRUNTIME140_1.dll now, on this thread, after
+    // DllMain has returned and outside the loader lock.  The forwarding stubs
+    // call this lazily too; doing it here means the log records whether the
+    // system half resolved before the client has a chance to raise an
+    // exception through __CxxFrameHandler4.
+    std::string proxy_detail;
+    if (vcruntime_proxy::Init(&proxy_detail)) {
+        wslog::Info("forwarding target: %s", proxy_detail.c_str());
+    } else {
+        wslog::Error("forwarding target: %s", proxy_detail.c_str());
+    }
+
+    // Pin the working directory and the dependent-DLL search path to the game
+    // directory.  Without this a plugin that pulls in its own helpers resolves
+    // them against whatever directory the client happens to be sitting in,
+    // which on Waystone is not the one the executable lives in.
+    if (!exeDir.empty()) {
+        SetCurrentDirectoryA(exeDir.c_str());
+        SetDllDirectoryA(exeDir.c_str());
     }
 
     if (plugins.empty()) {

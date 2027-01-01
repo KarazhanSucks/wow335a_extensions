@@ -9,7 +9,7 @@ outside the loader lock.
 
 > Full implementation reference: [`../../docs/loaders/x64.md`](../../docs/loaders/x64.md).
 > See [`../../CREDITS.md`](../../CREDITS.md).
-> Current loader version: **0.1.0** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
+> Current loader version: **0.2.0** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
 
 ## Why `VCRUNTIME140_1.dll`
 
@@ -41,8 +41,11 @@ The build produces two files in `bin/`:
     `OnModuleLoad`, `Start`, `Entry`, `Main`) or the explicit
     `dll:EntryPoint` from the manifest, passing the plugin's module handle.
   - Logs loaded plugins, initializer results, forwarding target and Win32
-    error codes to `dll_loader_64.log` next to the client.
-- **`plugins_64.ini`** — the manifest shipped with the build; it already
+    error codes to `<stamp>_dll_loader_64.log` under `Logs\Plugins\` beside
+    the client by default (`[log]` `LogFolder=` / `DateTime=` in
+    `plugins_64.ini` move it and turn the timestamp prefix off).
+- **`plugins_64.ini`** — the manifest shipped with the build; its `[log]`
+  section configures the loader's own log and its `[plugins]` section already
   lists the first-party 64-bit plugins under `plugins\` (`global_wtf`,
   `mail_fix`, `billy_fixes`, `deep_trace`, `crash_log`, `wow_sqlite`,
   `awesome_wotlk`). Edit it to enable or disable plugins and to add your own
@@ -65,6 +68,20 @@ crash_log    = plugins\crash_log_64.dll
 wow_sqlite   = plugins\wow_sqlite_64.dll
 awesome_wotlk = plugins\awesome_wotlk_64.dll
 ```
+
+The loader's own log is configured by the `[log]` section right above
+`[plugins]`:
+
+```ini
+[log]
+LogFolder=Logs\Plugins   ; relative to the client exe folder, or absolute
+DateTime=1               ; 1 = <stamp>_dll_loader_64.log, 0 = plain name
+```
+
+`LogFolder` defaults to `Logs\Plugins` beside the client executable and
+`DateTime` defaults to `1`, which prefixes every log file with the client's
+start time (`YYYYMMDD_HHMMSS`) — the same stamp the plugins compute for their
+own logs, so one run's files share one prefix.
 
 Relative paths are resolved against the client executable's folder (not the
 working directory); absolute paths and subfolders work too. Comments (`#`,
@@ -91,7 +108,9 @@ plugins_64.ini      (64-bit list)
 
 The 64-bit loader uses the `_64` names (`plugins_64.ini`, `dll_loader_64.log`,
 `my_plugin_64.dll` / `my_plugin_64.ini`), so neither side reads the other's
-list or settings. See
+list or settings. Both loaders write under the same `Logs\Plugins\` tree and
+use the same session stamp, so a shared folder has one log folder per client
+run. See
 [`../../docs/loaders/x64.md`](../../docs/loaders/x64.md) §6.5.
 
 ## Sideloading existing plugins
@@ -114,11 +133,11 @@ that hook overlapping client internals one at a time.
 ## Versioning
 
 The loader version is defined in `src/common/loader_version.h`
-(`0.1.0`, manifest format `1`) and printed in the first line of
-`dll_loader_64.log`:
+(`0.2.0`, manifest format `1`) and printed in the first line of
+`<stamp>_dll_loader_64.log`:
 
 ```text
-[YYYY-MM-DD HH:MM:SS] [INFO] --- VCRUNTIME140_1.dll proxy/loader (x64) v0.1.0 ---
+[YYYY-MM-DD HH:MM:SS] [INFO] --- VCRUNTIME140_1.dll proxy/loader (x64) v0.2.0 ---
 ```
 
 Changes are recorded in [`../../CHANGELOG.md`](../../CHANGELOG.md).
@@ -152,6 +171,6 @@ game folder; see [`../../docs/architecture.md`](../../docs/architecture.md#deplo
   held while plugins are loaded or initializers run.
 - The DLL imports only system DLLs (`KERNEL32` and the toolchain's C
   runtime) — no MinGW runtime DLLs and no `VCRUNTIME140_1.dll` self-import.
-- `dll_loader_64.log` is runtime output and is not tracked; the logger
-  appends per line rather than truncating.
+- `<stamp>_dll_loader_64.log` under `Logs\Plugins\` is runtime output and
+  is not tracked; the logger appends per line rather than truncating.
 - Licensed under the WTFPL+ — see [`../../LICENSE`](../../LICENSE).

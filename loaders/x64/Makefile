@@ -19,7 +19,7 @@ LDFLAGS = -m64 -shared -static -static-libgcc -static-libstdc++ -s -Wl,--gc-sect
 
 BIN_DIR = bin
 SRC = src/proxy/dllmain.cpp src/proxy/vcruntime_proxy.cpp
-DEPS = src/common/loader_version.h src/common/log.h src/proxy/vcruntime_proxy.h
+DEPS = src/common/loader_version.h src/common/log.h src/common/log_paths.h src/proxy/vcruntime_proxy.h
 DEF = src/proxy/vcruntime.def
 
 TARGET_DLL = $(BIN_DIR)/VCRUNTIME140_1.dll

@@ -22,7 +22,7 @@ LDFLAGS_X64 = -shared -static -static-libgcc -static-libstdc++ -s -Wl,--gc-secti
 
 X86_SRC = src/x86/crash_log.cpp src/x86/crash_reporter.cpp \
           src/x86/mpq_trace.cpp src/x86/logger.cpp src/x86/detour.cpp
-X86_DEPS = src/crash_log_version.h $(wildcard src/x86/*.h)
+X86_DEPS = src/crash_log_version.h src/common/log_paths.h $(wildcard src/x86/*.h)
 
 X64_SRC = src/x64/entry.cpp src/x64/core.cpp src/x64/logger.cpp \
           src/x64/sites.cpp src/x64/trace.cpp src/x64/api.cpp \
@@ -30,7 +30,8 @@ X64_SRC = src/x64/entry.cpp src/x64/core.cpp src/x64/logger.cpp \
           src/x64/hook64/trampoline.cpp src/x64/hook64/hook.cpp \
           src/common/pattern.cpp src/common/detour.cpp
 X64_DEPS = src/crash_log_version.h src/common/pattern.h src/common/detour.h \
-           src/common/plugin_names.h $(wildcard src/x64/*.h src/x64/hook64/*.h)
+           src/common/log_paths.h src/common/plugin_names.h \
+           $(wildcard src/x64/*.h src/x64/hook64/*.h)
 
 X86_DIR = bin/x86
 X64_DIR = bin/x64

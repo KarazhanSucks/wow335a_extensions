@@ -26,11 +26,16 @@ The plugin builds both architectures from one directory and one version header:
 
 The 64-bit DLL, config and output folder carry a `_64` suffix, so both builds
 can share one game folder without reading each other's config or mixing logs.
+Both builds write under `Logs\Plugins\` beside the client executable by
+default, each in its own session folder prefixed with the shared session
+timestamp (`<stamp>_crash_logs\` / `<stamp>_crash_logs_64\`).
 
 ### Output
 
-In `<directory containing the DLL>\crash_logs\` (32-bit) or
-`crash_logs_64\` (64-bit):
+In `<LogFolder>\[<stamp>_]crash_logs\` (32-bit) or
+`<LogFolder>\[<stamp>_]crash_logs_64\` (64-bit), where `LogFolder` defaults
+to `Logs\Plugins` beside the client executable and `<stamp>` is the shared
+session timestamp (see §4.1):
 
 - `session_YYYYMMDD_HHMMSS.log` — every observed event, written through the
   system cache; the crash path flushes it before writing the report.
@@ -152,8 +157,9 @@ and the toolchain's C runtime `msvcrt.dll` or UCRT `api-ms-win-crt-*` set).
 2. Add one line to the matching loader manifest:
    - `plugins.ini`: `crash_log = plugins\crash_log.dll`
    - `plugins_64.ini`: `crash_log = plugins\crash_log_64.dll`
-3. Start the client. The session log is created immediately; the matching
-   `crash_logs\` / `crash_logs_64\` folder is created beside the DLL.
+3. Start the client. The session log is created immediately; the session's
+   `<stamp>_crash_logs\` / `<stamp>_crash_logs_64\` folder is created under
+   `Logs\Plugins\` beside the client executable.
 
 ### `[crash_log]` keys (identical in both builds)
 
@@ -164,13 +170,33 @@ and the toolchain's C runtime `msvcrt.dll` or UCRT `api-ms-win-crt-*` set).
 | `LogCreateFile` | `1` | `0` | `1` logs every on-disk open; `0` only failures |
 | `LogDbcHeaders` | `1` | `0` | dump the WDBC header once per table |
 | `LogDbcReads` | `0` | `0` | per-read DBC trace, capped at 200,000 lines |
+| `LogFolder` | `Logs\Plugins` | `Logs\Plugins` | log folder, relative to the client executable's folder (or absolute) |
+| `DateTime` | `1` | `1` | prepend the shared session timestamp (`YYYYMMDD_HHMMSS`) to the `crash_logs` / `crash_logs_64` folder name |
 
 Both builds read the ini with `GetPrivateProfileIntA` from the DLL's own
 folder (`crash_log.ini` / `crash_log_64.ini`); a missing file or key uses the
-compiled default, and a present non-integer value reads as `0`. The shipped
-ini is the normal-play profile (`Log*` keys `0`); the flight recorder and
-crash reporter stay active and the report always contains the last 256 MPQ
-content opens and 256 on-disk opens.
+compiled default, and a present non-integer value reads as `0`. The two
+logging keys (`LogFolder` / `DateTime`) are read separately in `DllMain` with
+a kernel32-only parser (the profile API is not safe under the loader lock),
+which is why crash capture still comes up first.
+
+The shipped ini is the normal-play profile (`Log*` keys `0`); the flight
+recorder and crash reporter stay active and the report always contains the
+last 256 MPQ content opens and 256 on-disk opens.
+
+### 4.1 Log location (`log_paths.h`)
+
+Both builds resolve the output folder with the shared header-only rule
+(`src/common/log_paths.h`, namespace `wslogpath`):
+
+- Default folder `<executable directory>\Logs\Plugins`, created on demand.
+- `[crash_log]` `LogFolder=<folder>` — relative to the client executable's
+  folder, or absolute; missing/empty means the default.
+- `DateTime=1|0` (default `1`) — `1` writes the session's own
+  `<stamp>_crash_logs\` / `<stamp>_crash_logs_64\` folder (the stamp is the
+  client process creation time in local time, `YYYYMMDD_HHMMSS`, identical for
+  the loader and every plugin of one run); `0` writes the plain folder, which
+  is shared across sessions.
 
 ---
 
@@ -235,9 +261,9 @@ setup.
 
 | Area | 32-bit | 64-bit | Status |
 |---|---|---|---|
-| Config keys / defaults / reader | 5 `[crash_log]` keys, `GetPrivateProfileIntA` | same 5 keys, defaults, reader | in sync |
+| Config keys / defaults / reader | 7 `[crash_log]` keys, `GetPrivateProfileIntA` (+ kernel32-only logging keys in DllMain) | same 7 keys, defaults, reader | in sync |
 | Session log format | `[+ms] [t=tid] text\r\n`, system-cache writes, flush on crash | same, plus `%USERPROFILE%` redaction | in sync (x64 adds redaction) |
-| Output files | `crash_logs\session_*.log`, `crash_*.txt`, `crash_*.dmp` | `crash_logs_64\` with the same names | in sync (folder suffixed) |
+| Output files | `<stamp>_crash_logs\session_*.log`, `crash_*.txt`, `crash_*.dmp` | `<stamp>_crash_logs_64\` with the same names | in sync (folder suffixed) |
 | Capture layers | VEH probe, UEF one-shot + chaining, exit/SUEF hooks | same | in sync |
 | Report sections | exception/registers/code/EBP+ESP stack/256 MPQ+file rings/memory/modules | same with `CONTEXT64`, RSP+raw stack scan | in sync (arch-adapted) |
 | Minidump | System32 `dbghelp.dll`, `MiniDumpWithIndirectlyReferencedMemory` → `MiniDumpNormal` | same | in sync |
@@ -289,13 +315,13 @@ applied to both and covered by `src/crash_log_version.h`.
 ## 8. Versioning
 
 `src/crash_log_version.h` defines the shared plugin version
-(`CRASH_LOG_VERSION_*`, currently `0.2.1`) and the config/site contract
+(`CRASH_LOG_VERSION_*`, currently `0.3.0`) and the config/site contract
 version (`CRASH_LOG_SITE_FORMAT_VERSION`, currently `1`). The banner is the
 first line of the session log in both builds:
 
 ```text
-[+     0 ms] [t=  36] crash_log: ---- crash_log (crash_log.dll) v0.2.1 ----
-[+     0 ms] [t=  36] crash_log: ---- crash_log (crash_log_64.dll) v0.2.1 ----
+[+     0 ms] [t=  36] crash_log: ---- crash_log (crash_log.dll) v0.3.0 ----
+[+     0 ms] [t=  36] crash_log: ---- crash_log (crash_log_64.dll) v0.3.0 ----
 ```
 
 Versions and changes are recorded in [`CHANGELOG.md`](../../CHANGELOG.md);

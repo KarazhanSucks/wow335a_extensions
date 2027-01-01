@@ -3,7 +3,7 @@
 // crash_log_version.h - version of the crash_log plugin (both builds).
 //
 // The 32-bit (crash_log.dll) and 64-bit (crash_log_64.dll) builds share one
-// plugin version and one feature set: the same five [crash_log] keys, the same
+// plugin version and one feature set: the same seven [crash_log] keys, the same
 // session/crash/dump output files and the same crash-capture pipeline.  They
 // are versioned together so a parity check between the two is a comparison of
 // one number, not two.
@@ -23,11 +23,11 @@
 #define CRASH_LOG_VERSION_H
 
 #define CRASH_LOG_VERSION_MAJOR 0
-#define CRASH_LOG_VERSION_MINOR 2
-#define CRASH_LOG_VERSION_PATCH 1
-#define CRASH_LOG_VERSION_STRING "0.2.1"
+#define CRASH_LOG_VERSION_MINOR 3
+#define CRASH_LOG_VERSION_PATCH 0
+#define CRASH_LOG_VERSION_STRING "0.3.0"
 
-// Version of the config/site contract this plugin understands: the five
+// Version of the config/site contract this plugin understands: the seven
 // [crash_log] keys and their defaults, the session/crash/dump file naming,
 // and (x64) the signature set and structural checks in sites.cpp.
 // Increment on breaking changes.

@@ -7,7 +7,7 @@ exception filter chain is preserved, no packet is sent and no foreign code is
 injected.
 
 > Full implementation reference: [`../../docs/plugins/crash_log.md`](../../docs/plugins/crash_log.md).
-> Current plugin version: **0.2.1** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
+> Current plugin version: **0.3.0** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
 >
 > The 64-bit IAT fallback publishes the original implementation before it
 > patches the first import slot, so a thread calling through a slot patched
@@ -19,10 +19,12 @@ The build produces both architectures from one plugin directory:
 
 | Build | Deliverable | Client | Loader manifest | Output folder |
 |---|---|---|---|---|
-| 32-bit | `bin/x86/crash_log.dll` + `bin/x86/crash_log.ini` | stock x86 `Wow.exe` | `plugins.ini` | `crash_logs\` |
-| 64-bit | `bin/x64/crash_log_64.dll` + `bin/x64/crash_log_64.ini` | x64 clients (Waystone, `WowClient64`) | `plugins_64.ini` | `crash_logs_64\` |
+| 32-bit | `bin/x86/crash_log.dll` + `bin/x86/crash_log.ini` | stock x86 `Wow.exe` | `plugins.ini` | `Logs\Plugins\<stamp>_crash_logs\` |
+| 64-bit | `bin/x64/crash_log_64.dll` + `bin/x64/crash_log_64.ini` | x64 clients (Waystone, `WowClient64`) | `plugins_64.ini` | `Logs\Plugins\<stamp>_crash_logs_64\` |
 
-Output files in the matching folder (created on first attach):
+Output files in the matching folder (created on first attach; the
+`<stamp>` prefix is the shared session timestamp and goes away with
+`DateTime=0`, see Configuration):
 
 - `session_YYYYMMDD_HHMMSS.log` — every observed event, written through the
   system cache and flushed before a crash report.
@@ -45,8 +47,8 @@ folder without reading each other's config or mixing output folders.
 2. Start the client. The session log and crash capture come up in `DllMain`
    (before the client's `main()`); hook installation happens on a worker
    thread off the loader lock.
-3. Look in `crash_logs\` / `crash_logs_64\` for the session log and any crash
-   report or dump. `Enabled=0` skips trace-hook installation but crash capture
+3. Look in `Logs\Plugins\<stamp>_crash_logs\` / `..._crash_logs_64\` for the session
+   log and any crash report or dump. `Enabled=0` skips trace-hook installation but crash capture
    and the session log stay active.
 
 ## Configuration
@@ -60,6 +62,17 @@ folder without reading each other's config or mixing output folders.
 | `LogCreateFile` | `1` | `0` | `1` logs every on-disk open; `0` only failures |
 | `LogDbcHeaders` | `1` | `0` | dump the WDBC header once per table |
 | `LogDbcReads` | `0` | `0` | per-read DBC trace, capped at 200,000 lines (slow) |
+| `LogFolder` | `Logs\Plugins` | `Logs\Plugins` | log folder, relative to the client executable's folder (or absolute) |
+| `DateTime` | `1` | `1` | prepend the shared session timestamp (`YYYYMMDD_HHMMSS`) to the output folder name |
+
+`LogFolder` and `DateTime` are read in `DllMain` with a kernel32-only parser
+(the profile API is not safe under the loader lock), so crash capture still
+comes up first. A relative `LogFolder` resolves against the client
+executable's folder; `DateTime=1` writes the session's own
+`<stamp>_crash_logs\` / `<stamp>_crash_logs_64\` folder (the stamp is the
+client process creation time in local time, `YYYYMMDD_HHMMSS`, identical for
+the loader and every plugin of one run), `DateTime=0` writes the plain folder
+shared across sessions.
 
 The shipped ini is the normal-play profile (all `Log*` keys `0`); the flight
 recorder and crash reporter are always active and the crash report always
@@ -89,12 +102,12 @@ only for a short diagnostic run.
 
 ## Versioning
 
-Both builds share `src/crash_log_version.h` (`0.2.1`, config/site format `1`).
+Both builds share `src/crash_log_version.h` (`0.3.0`, config/site format `1`).
 The version is printed in the first line of the session log:
 
 ```text
-[+     0 ms] [t=  36] crash_log: ---- crash_log (crash_log.dll) v0.2.1 ----
-[+     0 ms] [t=  36] crash_log: ---- crash_log (crash_log_64.dll) v0.2.1 ----
+[+     0 ms] [t=  36] crash_log: ---- crash_log (crash_log.dll) v0.3.0 ----
+[+     0 ms] [t=  36] crash_log: ---- crash_log (crash_log_64.dll) v0.3.0 ----
 ```
 
 Changes are recorded in [`../../CHANGELOG.md`](../../CHANGELOG.md).

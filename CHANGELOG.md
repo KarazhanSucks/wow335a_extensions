@@ -179,6 +179,29 @@ line of its own log (`dll_loader.log` / `dll_loader_64.log` /
 
 ## crash_log (dual-arch plugin)
 
+### 0.3.0 — 2027-01-01
+
+- Both builds now write their output under `Logs\Plugins\` beside the client
+  executable by default, each session in its own timestamped folder:
+  `<stamp>_crash_logs\` (32-bit) / `<stamp>_crash_logs_64\` (64-bit), where
+  `<stamp>` is the shared session timestamp (the client's start time in local
+  time, `YYYYMMDD_HHMMSS`, identical for the loader and every plugin of one
+  run). The `session_*.log`, `crash_*.txt` and `crash_*.dmp` file names are
+  unchanged.
+- New optional `[crash_log]` keys `LogFolder=` (default `Logs\Plugins`,
+  resolved against the client executable's folder, or absolute) and
+  `DateTime=1|0` (default `1`; `0` writes the plain, shared `crash_logs\` /
+  `crash_logs_64\` folder instead). Because crash capture starts in `DllMain`
+  under the loader lock, these two keys are read there with a kernel32-only
+  parser rather than `GetPrivateProfileIntA`; the existing five keys keep
+  their reader and defaults.
+- Path construction (default folder, resolution, session stamp, timestamped
+  subfolder, directory creation) now comes from `src/common/log_paths.h` in
+  both builds. Config/site format version stays `1` (the key count goes from
+  5 to 7). Plugin version bumped `0.2.1` -> `0.3.0` in
+  `plugins/crash_log/src/crash_log_version.h`; README, docs, both example ini
+  files and the Makefile dependency lists updated.
+
 ### 0.2.1 — 2026-12-31
 
 - Fixed the 64-bit IAT fallback publication order: `InstallOnIat` patched

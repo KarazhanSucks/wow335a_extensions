@@ -31,8 +31,8 @@
 // Under development: pre-release version carrying upstream mod version 38.
 #define AWESOME_WOTLK_VERSION_MAJOR 0
 #define AWESOME_WOTLK_VERSION_MINOR 38
-#define AWESOME_WOTLK_VERSION_PATCH 1
-#define AWESOME_WOTLK_VERSION_STRING "0.38.1-dev"
+#define AWESOME_WOTLK_VERSION_PATCH 2
+#define AWESOME_WOTLK_VERSION_STRING "0.38.2-dev"
 
 // The upstream AwesomeWotLK mod version this port is based on (v38).  This is
 // also the value written to the client's `AwesomeWotlk` Lua global, which

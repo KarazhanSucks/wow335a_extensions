@@ -4,7 +4,7 @@
 > (suprepupre/64-Releases) — do not load `awesome_wotlk_64.dll` on those
 > builds; it remains for the other 64-bit client target only.
 >
-> **Status: under development (pre-release, version `0.38.1-dev`).**
+> **Status: under development (pre-release, version `0.38.2-dev`).**
 > This is the 64-bit port of the 32-bit [AwesomeWotLK](https://github.com/noname08662/awesome_wotlk)
 > mod (upstream mod version **38**, tag `v38`). Features are being ported and
 > verified a group at a time; some upstream subsystems are not wired to the
@@ -19,7 +19,7 @@ This plugin brings that surface to the 64-bit clients (`Waystone`,
 
 > Full implementation reference: [`../../docs/plugins/awesome_wotlk.md`](../../docs/plugins/awesome_wotlk.md).
 > Based on [noname08662/awesome_wotlk](https://github.com/noname08662/awesome_wotlk) (GPLv3); see [`../../CREDITS.md`](../../CREDITS.md).
-> Current plugin version: **0.38.1-dev** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
+> Current plugin version: **0.38.2-dev** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
 
 ## Deliverable
 
@@ -32,9 +32,14 @@ The build produces the 64-bit plugin and its runtime files in `bin/x64/`:
 | `addons/AwesomeCVar/` | the upstream AwesomeCVar settings addon (GPLv3) |
 | `addons/Flash/` | the upstream Flash addon (GPLv3) |
 | `addons/LICENSE` | GPLv3 text covering the two addons |
+| `awesome_wotlk_64.ini` | optional logging config (`LogFolder` / `DateTime`); the defaults apply without it |
 
-There is no config file: the plugin takes no settings and writes
-`awesome_wotlk_64.log` next to the DLL.
+The plugin takes no settings beyond logging: `awesome_wotlk_64.log` goes to
+`Logs\Plugins\` beside the client executable by default, prefixed with the
+shared session timestamp (`<stamp>_awesome_wotlk_64.log`). The optional
+`awesome_wotlk_64.ini` beside the DLL moves it (`[awesome_wotlk]`
+`LogFolder=`, relative to the executable or absolute) and turns the prefix
+off (`DateTime=0`).
 
 ## Install
 
@@ -45,7 +50,8 @@ There is no config file: the plugin takes no settings and writes
    so the dependency is resolved there; without it the plugin fails to load
    with error 126 before `ModuleInitialize` runs.
 3. Copy `bin/x64/addons/AwesomeCVar` and `bin/x64/addons/Flash` into the
-   game's `Interface/AddOns/` folder.
+   game's `Interface/AddOns/` folder. Copy `bin/x64/awesome_wotlk_64.ini`
+   beside the DLL only if you want to move the log or drop the timestamp.
 4. List the plugin in `plugins_64.ini`:
 
 ```ini
@@ -53,9 +59,10 @@ There is no config file: the plugin takes no settings and writes
 awesome_wotlk = plugins\awesome_wotlk_64.dll
 ```
 
-5. Start the 64-bit client. `awesome_wotlk_64.log` records the version
-   banner, the Lua bridge and version-handshake resolution, each feature
-   group installed, and any client site that refused its signature checks.
+5. Start the 64-bit client. `Logs\Plugins\<stamp>_awesome_wotlk_64.log`
+   records the version banner, the log file path, the Lua bridge and
+   version-handshake resolution, each feature group installed, and any client
+   site that refused its signature checks.
 
 Load order does not matter to the other first-party plugins.
 
@@ -72,13 +79,14 @@ dist/x64/
 │   ├── AwesomeCVar/        # AwesomeWotLK settings window addon
 │   └── Flash/              # AwesomeWotLK Flash addon
 └── plugins/
-    └── awesome_wotlk_64.dll
+    ├── awesome_wotlk_64.dll
+    └── awesome_wotlk_64.ini
 ```
 
 ## Versioning
 
 The plugin version lives in [`src/awesome_wotlk_version.h`](src/awesome_wotlk_version.h):
-`0.38.1-dev` — the minor number tracks the upstream AwesomeWotLK mod version
+`0.38.2-dev` — the minor number tracks the upstream AwesomeWotLK mod version
 the port is based on (38), and the `-dev` suffix marks the still-under-
 development, pre-release state. The same header defines
 `AWESOME_WOTLK_UPSTREAM_MOD_VERSION 38`, which is written to the client's
@@ -88,7 +96,7 @@ compares against its `ACVar.MOD_VERSION = 38` (shipped in the addons above).
 The version is printed in the first line of `awesome_wotlk_64.log`:
 
 ```text
-[YYYY-MM-DD HH:MM:SS] [INFO] ---- awesome wotlk (awesome_wotlk_64.dll) v0.38.1-dev (under development; upstream mod version 38) ----
+[YYYY-MM-DD HH:MM:SS] [INFO] ---- awesome wotlk (awesome_wotlk_64.dll) v0.38.2-dev (under development; upstream mod version 38) ----
 ```
 
 Changes are recorded in [`../../CHANGELOG.md`](../../CHANGELOG.md).

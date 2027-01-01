@@ -112,6 +112,7 @@
 #include "features/capture_hooks.h"
 #include "features/features.h"
 #include "log.h"
+#include "log_paths.h"
 #include "lua_bridge/lua_api.h"
 #include "msdf/atlas_probe.h"
 #include "msdf/freetype_hooks.h"
@@ -119,6 +120,7 @@
 #include "msdf/shader_probe.h"
 #include "msdf/skia_probe.h"
 #include "pattern.h"
+#include "plugin_names.h"
 
 #include <windows.h>
 
@@ -849,17 +851,24 @@ lua_State* State() {
 
 // Entry point, following the convention the x64 loader's loader probes for.
 extern "C" __declspec(dllexport) void ModuleInitialize(HMODULE self) {
-    char dir[MAX_PATH] = {0};
-    GetModuleFileNameA(self, dir, MAX_PATH);
-    if (char* slash = strrchr(dir, '\\')) {
-        *(slash + 1) = '\0';
-    }
-    wslog::Init(std::string(dir) + "awesome_wotlk_64.log");
+    // Log under <exe>\\Logs\\Plugins\\ by default, named
+    // <stamp>_awesome_wotlk_64.log with the shared session stamp.  The optional
+    // awesome_wotlk_64.ini beside the DLL can move it ([awesome_wotlk]
+    // LogFolder) and turn the prefix off (DateTime=0).
+    const std::string iniPath =
+        wsplugin::SiblingOfSelf(self, ".ini", "awesome_wotlk_64");
+    const wslogpath::Location logLocation =
+        wslogpath::ReadIniLocation(iniPath.c_str(), "awesome_wotlk");
+    const std::string logPath =
+        wslogpath::FilePath(logLocation, "awesome_wotlk_64.log");
+    wslogpath::EnsureParentDirectory(logPath);
+    wslog::Init(logPath);
 
     wslog::Info("---- awesome wotlk (awesome_wotlk_64.dll) v"
                 AWESOME_WOTLK_VERSION_STRING
                 " (under development; upstream mod version %d) ----",
                 AWESOME_WOTLK_UPSTREAM_MOD_VERSION);
+    wslog::Info("log file: %s", logPath.c_str());
 
     // **The client's FreeType table, before anything slow.**
     //

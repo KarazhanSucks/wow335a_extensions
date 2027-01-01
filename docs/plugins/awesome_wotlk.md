@@ -10,7 +10,7 @@ This port is based on upstream mod version **38** (tag `v38`).
 > (suprepupre/64-Releases): do not load `awesome_wotlk_64.dll` on those
 > builds. The plugin remains for the other 64-bit client target only.
 >
-> **Status: under development.** Plugin version `0.38.1-dev` is a pre-release.
+> **Status: under development.** Plugin version `0.38.2-dev` is a pre-release.
 > The Lua bridge, version handshake and a growing set of feature groups work;
 > some upstream subsystems are still being translated or wired to the client.
 > The `-dev` suffix is dropped only when the port is considered complete.
@@ -22,7 +22,7 @@ for install and build quick start.
 
 | What | Value |
 | --- | --- |
-| Plugin version (`src/awesome_wotlk_version.h`) | `0.38.1-dev` |
+| Plugin version (`src/awesome_wotlk_version.h`) | `0.38.2-dev` |
 | Upstream base | AwesomeWotLK mod version 38 (tag `v38`) |
 | Upstream mod version macro | `AWESOME_WOTLK_UPSTREAM_MOD_VERSION 38` |
 | Site format version | `AWESOME_WOTLK_SITE_FORMAT_VERSION 1` |
@@ -33,7 +33,7 @@ The version is defined once in `src/awesome_wotlk_version.h` and printed in
 the first line of `awesome_wotlk_64.log`:
 
 ```text
-[YYYY-MM-DD HH:MM:SS] [INFO] ---- awesome wotlk (awesome_wotlk_64.dll) v0.38.1-dev (under development; upstream mod version 38) ----
+[YYYY-MM-DD HH:MM:SS] [INFO] ---- awesome wotlk (awesome_wotlk_64.dll) v0.38.2-dev (under development; upstream mod version 38) ----
 ```
 
 Upstream's `Entry.cpp` sets `_G.AwesomeWotlk` to the mod version; the addon
@@ -91,6 +91,7 @@ Build outputs in `bin/x64/` (git-ignored):
 
 - `awesome_wotlk_64.dll` — the plugin;
 - `libSkiaSharp.dll` — copy of `deps/skiasharp/libSkiaSharp.dll`;
+- `awesome_wotlk_64.ini` — optional logging config (`LogFolder` / `DateTime`);
 - `addons/AwesomeCVar/`, `addons/Flash/`, `addons/LICENSE`.
 
 ## Runtime architecture
@@ -100,7 +101,10 @@ Build outputs in `bin/x64/` (git-ignored):
 `ModuleInitialize(HMODULE)` is the loader's entry point (called on the x64
 loader's worker thread after `DllMain` has returned). It:
 
-1. opens `awesome_wotlk_64.log` next to the DLL and writes the version banner;
+1. chooses the log path from `awesome_wotlk_64.ini` (default
+   `Logs\Plugins\<stamp>_awesome_wotlk_64.log` beside the client
+   executable; see [Logging](#logging)) and writes the version banner plus a
+   `log file: <path>` line;
 2. resolves the client's FreeType table and installs the FreeType seam hook
    before anything slow runs (`ScrnInitialize` creates the first face early);
 3. runs the MSDF self-checks (Skia geometry, msdfgen/FreeType renderer, atlas,
@@ -146,9 +150,9 @@ registry (`LuaLibs`) is drained into the state on each claim.
 - `hook.cpp` installs and reinstalls detours transactionally.
 
 `src/common/` holds the shared pattern scanner (`pattern.cpp/.h`), detour
-helper (`detour.cpp/.h`), logger (`log.h`) and module-name helper
-(`plugin_names.h`), kept as local copies so the plugin depends only on its
-own tree.
+helper (`detour.cpp/.h`), logger (`log.h`), log-path rule (`log_paths.h`)
+and module-name helper (`plugin_names.h`), kept as local copies so the plugin
+depends only on its own tree.
 
 ### Client bindings
 
@@ -233,9 +237,17 @@ motion/stacking, alpha, clamping, visibility and focus, and fires the
 
 ### Logging
 
-`awesome_wotlk_64.log` is written next to the DLL (`wslog`, header-only
-logger in `src/common/log.h`): timestamped `INFO`/`WARN`/`ERROR` lines, also
-sent to `OutputDebugStringA`. The first line is the version banner. The bridge
+`awesome_wotlk_64.log` is written through `src/common/log_paths.h`
+(namespace `wslogpath`) and `wslog` (header-only logger in `src/common/log.h`).
+By default it goes to `<executable directory>\Logs\Plugins\` with the shared
+session timestamp prefixed (`<stamp>_awesome_wotlk_64.log`; the stamp is the
+client process creation time in local time, `YYYYMMDD_HHMMSS`, identical for
+the loader and every plugin of one run). The optional `awesome_wotlk_64.ini`
+beside the DLL takes `[awesome_wotlk]` `LogFolder=` (relative to the client
+executable's folder, or absolute; default `Logs\Plugins`) and `DateTime=1|0`
+(default `1`; `0` writes the plain, appended file name); missing file or key
+means the defaults. Lines are timestamped `INFO`/`WARN`/`ERROR`, also sent to
+`OutputDebugStringA`, and the first line is the version banner. The bridge
 logs the resolved addresses (`Register`, state, Lua C API), the detour install,
 each installed feature group, the `AwesomeWotlk` version global, each surface
 claim and any refused signature/structural check. Signature refusals name
@@ -286,7 +298,8 @@ dist/x64/
 │   ├── AwesomeCVar/
 │   └── Flash/
 └── plugins/
-    └── awesome_wotlk_64.dll
+    ├── awesome_wotlk_64.dll
+    └── awesome_wotlk_64.ini
 ```
 
 `libSkiaSharp.dll` must be in the game folder root (or another directory on
@@ -299,8 +312,9 @@ the loader's DLL search path); the loader sets the current directory and
 awesome_wotlk = plugins\awesome_wotlk_64.dll
 ```
 
-The plugin writes `awesome_wotlk_64.log` beside the DLL (i.e.
-`plugins\awesome_wotlk_64.log` in this layout).
+The plugin writes `Logs\Plugins\<stamp>_awesome_wotlk_64.log` in the game
+folder by default (the override is `awesome_wotlk_64.ini`, see
+[Logging](#logging)).
 
 ## Testing and verification
 
@@ -318,7 +332,7 @@ The plugin writes `awesome_wotlk_64.log` beside the DLL (i.e.
 
 ## Known limitations and development state
 
-- **Pre-release (`0.38.1-dev`).** Not all of upstream's surface is wired to
+- **Pre-release (`0.38.2-dev`).** Not all of upstream's surface is wired to
   the 64-bit client yet; the MSDF atlas/shader/D3D texture layers are linked
   and probed, with client glyph/texture hooks still being completed. The
   interact group's Lua side (`QueueInteract`, `/interact`, keybinding) is not

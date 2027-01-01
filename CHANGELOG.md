@@ -13,6 +13,24 @@ line of its own log (`dll_loader.log` / `dll_loader_64.log` /
 
 ## awesome_wotlk (64-bit plugin)
 
+### 0.38.2-dev (under development) — 2027-01-01
+
+- The plugin now logs under `Logs\Plugins\` beside the client executable by
+  default, named `<stamp>_awesome_wotlk_64.log` with the shared session
+  timestamp (the client's start time in local time, `YYYYMMDD_HHMMSS`,
+  identical for the loader and every plugin of one run), instead of next to
+  the DLL; the startup banner is followed by a `log file: <path>` line.
+- New optional `awesome_wotlk_64.ini` beside the DLL (`[awesome_wotlk]`
+  `LogFolder=`, default `Logs\Plugins` resolved against the client
+  executable's folder or absolute, and `DateTime=1|0`, default `1`; `0` writes
+  the plain `awesome_wotlk_64.log`). Without the file the defaults apply. The
+  path is resolved in `ModuleInitialize` through `src/common/log_paths.h`
+  (`SiblingOfSelf` + `ReadIniLocation` + `FilePath` + `EnsureParentDirectory`);
+  the Makefile stages the ini to `bin/x64/` (and so to `dist/x64/plugins/`).
+- Plugin version bumped `0.38.1-dev` -> `0.38.2-dev` (PATCH: no plugin-contract
+  change; site format version stays `1` and the minor number keeps tracking
+  upstream mod version `38`); README and docs updated.
+
 ### 0.38.1-dev (under development) — 2026-12-31
 
 - Documented that the 64-bit port is obsolete for the released

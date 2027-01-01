@@ -157,11 +157,12 @@ FREETYPE_DEPS = $(shell find deps/freetype-2.14.3 -type f) \
 X64_DIR = bin/x64
 X64_DLL = $(X64_DIR)/awesome_wotlk_64.dll
 X64_SKIA = $(X64_DIR)/libSkiaSharp.dll
+X64_INI = $(X64_DIR)/awesome_wotlk_64.ini
 
 .PHONY: all x64 clean
 
 all: x64
-x64: $(X64_DLL) $(X64_SKIA)
+x64: $(X64_DLL) $(X64_SKIA) $(X64_INI)
 	rm -rf $(X64_DIR)/addons
 	mkdir -p $(X64_DIR)/addons
 	cp -R addons/. $(X64_DIR)/addons/
@@ -215,6 +216,9 @@ $(X64_DIR):
 	mkdir -p $@
 
 $(X64_SKIA): deps/skiasharp/libSkiaSharp.dll | $(X64_DIR)
+	cp $< $@
+
+$(X64_INI): awesome_wotlk_64.ini | $(X64_DIR)
 	cp $< $@
 
 clean:

@@ -43,12 +43,12 @@ LDFLAGS_X64 = -shared -static -static-libgcc -static-libstdc++ -s \
 	-Wl,--dynamicbase -Wl,--high-entropy-va
 
 X86_SRC = src/x86/wow_sqlite.cpp
-X86_DEPS = src/wow_sqlite_version.h src/x86/wow_sqlite.h
+X86_DEPS = src/wow_sqlite_version.h src/common/log_paths.h src/x86/wow_sqlite.h
 
 X64_SRC = src/x64/wow_sqlite.cpp src/x64/sites.cpp src/x64/validate.cpp \
 	src/common/pattern.cpp
-X64_DEPS = src/wow_sqlite_version.h src/common/pattern.h src/common/plugin_names.h \
-	$(wildcard src/x64/*.h)
+X64_DEPS = src/wow_sqlite_version.h src/common/log_paths.h src/common/pattern.h \
+	src/common/plugin_names.h $(wildcard src/x64/*.h)
 
 X86_DIR = bin/x86
 X64_DIR = bin/x64

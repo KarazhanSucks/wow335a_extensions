@@ -87,6 +87,25 @@ line of its own log (`dll_loader.log` / `dll_loader_64.log` /
 
 ## wow_sqlite (dual-arch plugin)
 
+### 0.3.0 — 2027-01-01
+
+- Both builds now log under `Logs\Plugins\` beside the client executable by
+  default, named `<stamp>_wow_sqlite.log` (x86) / `<stamp>_wow_sqlite_64.log`
+  (x64) with the shared session timestamp (the client's start time in local
+  time, `YYYYMMDD_HHMMSS`, identical for the loader and every plugin of one
+  run), instead of next to the DLL.
+- New optional `[wow_sqlite]` keys `LogFolder=` (default `Logs\Plugins`,
+  resolved against the client executable's folder, or absolute) and
+  `DateTime=1|0` (default `1`; `0` writes the plain `wow_sqlite.log` /
+  `wow_sqlite_64.log`). Both builds resolve the path in `ReadConfig` through
+  `src/common/log_paths.h` (`ReadIniLocation` + `FilePath` +
+  `EnsureParentDirectory`). The `Log=` key and the log line format are
+  unchanged.
+- Config/site format version stays `1` (the key count goes from 6 to 8).
+  Plugin version bumped `0.2.0` -> `0.3.0` in
+  `plugins/wow_sqlite/src/wow_sqlite_version.h`; README, docs, both example
+  ini files and the Makefile dependency lists updated.
+
 ### 0.2.0 — 2026-12-31
 
 - Added Lua-family gating to the 64-bit site resolver for the v0.9.3

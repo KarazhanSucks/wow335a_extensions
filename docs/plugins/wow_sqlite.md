@@ -182,17 +182,37 @@ pump-throttle and state-address-reuse re-registration paths. A smoke run with
 | key | compiled default | shipped ini | meaning |
 |---|---|---|---|
 | `Enabled` | `1` | `1` | `0` loads the DLL but never publishes `WOWSQLITE_NATIVE` |
-| `Log` | `1` | `0` | write `wow_sqlite.log` / `wow_sqlite_64.log` next to the DLL (and mirror lines to `OutputDebugStringA`) |
+| `Log` | `1` | `0` | write `wow_sqlite.log` / `wow_sqlite_64.log` (see `LogFolder`) and mirror lines to `OutputDebugStringA` |
 | `RestrictToGameDir` | `1` | `1` | reject resolved database paths outside the game directory |
 | `AllowAbsolutePaths` | `0` | `0` | allow drive-letter/rooted database paths |
 | `CreateDirectories` | `1` | `1` | create missing parent directories of a database path |
 | `DefaultBusyTimeoutMs` | `5000` | `5000` | default `sqlite3_busy_timeout` per connection (clamped to `>= 0`) |
+| `LogFolder` | `Logs\Plugins` | `Logs\Plugins` | log folder, relative to the client executable's folder (or absolute) |
+| `DateTime` | `1` | `1` | prepend the shared session timestamp (`YYYYMMDD_HHMMSS`) to the log file name |
 
 The config and log file names come from the build's own DLL name
 (`wow_sqlite.dll` → `wow_sqlite.ini` / `wow_sqlite.log`; `wow_sqlite_64.dll` →
 `wow_sqlite_64.ini` / `wow_sqlite_64.log`), so neither build falls back to
 the other architecture's config. Missing file/key uses the compiled default;
 the shipped ini sets `Log=0` for normal play.
+
+### 4.1 Log location
+
+Both builds resolve the log path through `src/common/log_paths.h`
+(namespace `wslogpath`):
+
+- Default folder `<executable directory>\Logs\Plugins`, created on demand.
+- `[wow_sqlite]` `LogFolder=<folder>` — relative to the client executable's
+  folder, or absolute; missing/empty means the default.
+- `DateTime=1|0` (default `1`) — `1` writes `<stamp>_wow_sqlite.log` /
+  `<stamp>_wow_sqlite_64.log` where `<stamp>` is the shared session timestamp
+  (the client process creation time in local time, `YYYYMMDD_HHMMSS`,
+  identical for the loader and every plugin of one run); `0` writes the plain
+  file name, appended across sessions.
+
+The path is computed once in `ReadConfig` (`ReadIniLocation` +
+`FilePath` + `EnsureParentDirectory`), from the same ini the other keys come
+from. The log format below is unchanged.
 
 ### Log format
 
@@ -318,8 +338,8 @@ logged when logging is on.
 | Aspect | 32-bit (`wow_sqlite.dll`) | 64-bit (`wow_sqlite_64.dll`) |
 |---|---|---|
 | Bridge ABI / opcodes | `WOWSQLITE_NATIVE`, ABI 1, 31 opcodes | identical |
-| Lua library / config keys | 6 `[wow_sqlite]` keys, defaults and `GetPrivateProfileIntA` reader | identical |
-| Outputs | `wow_sqlite.ini` / `wow_sqlite.log` | `wow_sqlite_64.ini` / `wow_sqlite_64.log` |
+| Lua library / config keys | 8 `[wow_sqlite]` keys, defaults and `GetPrivateProfileIntA` reader | identical |
+| Outputs | `wow_sqlite.ini` / `<stamp>_wow_sqlite.log` under `Logs\Plugins\` | `wow_sqlite_64.ini` / `<stamp>_wow_sqlite_64.log` under `Logs\Plugins\` |
 | SQLite | 3.54.1 amalgamation, same compile flags | identical |
 | Handle tables / caps | 64 DB / 4096 stmt, 1 MiB SQL, 64 MiB value, 4096-byte path | identical |
 | Path sandbox | game-dir relative, escapes rejected, dirs created | identical |
@@ -345,7 +365,7 @@ Both builds share `src/wow_sqlite_version.h`:
 #define WOW_SQLITE_VERSION_MAJOR 0
 #define WOW_SQLITE_VERSION_MINOR 2
 #define WOW_SQLITE_VERSION_PATCH 0
-#define WOW_SQLITE_VERSION_STRING "0.2.0"
+#define WOW_SQLITE_VERSION_STRING "0.3.0"
 #define WOW_SQLITE_SITE_FORMAT_VERSION 1
 ```
 
@@ -359,8 +379,8 @@ change. The bridge ABI number `kAbiVersion` (currently `1`) lives in
 The version banner is the first line of the plugin log when `Log=1`:
 
 ```text
-[10:54:35.303] [wow_sqlite] ---- wow_sqlite (wow_sqlite.dll) v0.2.0 ----
-[10:54:35.324] [wow_sqlite] ---- wow_sqlite (wow_sqlite_64.dll) v0.2.0 ----
+[10:54:35.303] [wow_sqlite] ---- wow_sqlite (wow_sqlite.dll) v0.3.0 ----
+[10:54:35.324] [wow_sqlite] ---- wow_sqlite (wow_sqlite_64.dll) v0.3.0 ----
 ```
 
 ---

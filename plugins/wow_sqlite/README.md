@@ -7,7 +7,7 @@ API. Addons that do not use it are unaffected; `LibSQLite-1.0` falls back to
 SavedVariables when the DLL is absent.
 
 > Full implementation reference: [`../../docs/plugins/wow_sqlite.md`](../../docs/plugins/wow_sqlite.md).
-> Current plugin version: **0.2.0** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
+> Current plugin version: **0.3.0** (see [`../../CHANGELOG.md`](../../CHANGELOG.md)).
 
 ## Deliverables
 
@@ -15,8 +15,8 @@ The build produces both architectures from one plugin directory:
 
 | Build | Deliverable | Client | Loader manifest | Config / log |
 |---|---|---|---|---|
-| 32-bit | `bin/x86/wow_sqlite.dll` + `wow_sqlite.ini` + `LibSQLite-1.0.lua` | stock x86 `Wow.exe` | `plugins.ini` | `wow_sqlite.ini` / `wow_sqlite.log` |
-| 64-bit | `bin/x64/wow_sqlite_64.dll` + `wow_sqlite_64.ini` + `LibSQLite-1.0.lua` | x64 clients (Waystone, `WowClient64`) | `plugins_64.ini` | `wow_sqlite_64.ini` / `wow_sqlite_64.log` |
+| 32-bit | `bin/x86/wow_sqlite.dll` + `wow_sqlite.ini` + `LibSQLite-1.0.lua` | stock x86 `Wow.exe` | `plugins.ini` | `wow_sqlite.ini` / `Logs\Plugins\<stamp>_wow_sqlite.log` |
+| 64-bit | `bin/x64/wow_sqlite_64.dll` + `wow_sqlite_64.ini` + `LibSQLite-1.0.lua` | x64 clients (Waystone, `WowClient64`) | `plugins_64.ini` | `wow_sqlite_64.ini` / `Logs\Plugins\<stamp>_wow_sqlite_64.log` |
 
 The 64-bit files carry a `_64` suffix so both builds can share one game
 folder without reading each other's config or mixing logs.
@@ -62,21 +62,30 @@ compiled default):
 | key | compiled default | shipped ini | meaning |
 |---|---|---|---|
 | `Enabled` | `1` | `1` | `0` loads the DLL but never publishes the Lua global |
-| `Log` | `1` | `0` | write `wow_sqlite.log` / `wow_sqlite_64.log` next to the DLL |
+| `Log` | `1` | `0` | write `wow_sqlite.log` / `wow_sqlite_64.log` (see `LogFolder`) |
 | `RestrictToGameDir` | `1` | `1` | reject database paths that resolve outside the game folder |
 | `AllowAbsolutePaths` | `0` | `0` | opt in to drive-letter/rooted database paths |
 | `CreateDirectories` | `1` | `1` | create missing parent folders of a database path |
 | `DefaultBusyTimeoutMs` | `5000` | `5000` | default `sqlite3_busy_timeout` per connection |
+| `LogFolder` | `Logs\Plugins` | `Logs\Plugins` | log folder, relative to the client executable's folder (or absolute) |
+| `DateTime` | `1` | `1` | prepend the shared session timestamp (`YYYYMMDD_HHMMSS`) to the log file name |
+
+Both log files go to `Logs\Plugins\` beside the client executable by
+default, named `<stamp>_wow_sqlite.log` / `<stamp>_wow_sqlite_64.log` with the
+shared session timestamp (the client's start time in local time, identical
+for the loader and every plugin of one run); `DateTime=0` drops the prefix.
+The two logging keys are read through `src/common/log_paths.h` (the profile
+API), like the other keys.
 
 ## Versioning
 
-Both builds share `src/wow_sqlite_version.h` (`0.2.0`, config/site format `1`;
+Both builds share `src/wow_sqlite_version.h` (`0.3.0`, config/site format `1`;
 the Lua bridge ABI is `kAbiVersion = 1`). The version is printed in the first
 line of the plugin log:
 
 ```text
-[10:54:35.303] [wow_sqlite] ---- wow_sqlite (wow_sqlite.dll) v0.2.0 ----
-[10:54:35.324] [wow_sqlite] ---- wow_sqlite (wow_sqlite_64.dll) v0.2.0 ----
+[10:54:35.303] [wow_sqlite] ---- wow_sqlite (wow_sqlite.dll) v0.3.0 ----
+[10:54:35.324] [wow_sqlite] ---- wow_sqlite (wow_sqlite_64.dll) v0.3.0 ----
 ```
 
 Changes are recorded in [`../../CHANGELOG.md`](../../CHANGELOG.md).

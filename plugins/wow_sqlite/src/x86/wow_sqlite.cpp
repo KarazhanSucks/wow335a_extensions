@@ -29,6 +29,7 @@
 #include <string>
 #include <vector>
 
+#include "common/log_paths.h"
 #include "sqlite3.h"
 #include "wow_sqlite.h"
 #include "wow_sqlite_version.h"
@@ -1281,12 +1282,14 @@ void ReadConfig(HMODULE module) {
     }
 
     snprintf(g_cfg.moduleDir, sizeof(g_cfg.moduleDir), "%s", moduleDir);
-    if (moduleDir[0]) {
-        snprintf(g_cfg.logPath, sizeof(g_cfg.logPath), "%s\\%s", moduleDir,
-                 kLogName);
-    } else {
-        snprintf(g_cfg.logPath, sizeof(g_cfg.logPath), "%s", kLogName);
-    }
+    // Log under <exe>\\Logs\\Plugins\\ by default, named
+    // <stamp>_wow_sqlite.log with the shared session stamp; [wow_sqlite]
+    // LogFolder / DateTime adjust it.
+    const wslogpath::Location location =
+        wslogpath::ReadIniLocation(iniPath, kIniSection);
+    const std::string log_path = wslogpath::FilePath(location, kLogName);
+    wslogpath::EnsureParentDirectory(log_path);
+    snprintf(g_cfg.logPath, sizeof(g_cfg.logPath), "%s", log_path.c_str());
 }
 
 void Log(const char* fmt, ...) {

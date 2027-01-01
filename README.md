@@ -217,7 +217,7 @@ invocation, site verification and patch/detour, logging, constraints).
 - [`docs/plugins/wow_sqlite.md`](docs/plugins/wow_sqlite.md) — wow_sqlite plugin implementation (32-bit + 64-bit)
 - [`docs/plugins/awesome_wotlk.md`](docs/plugins/awesome_wotlk.md) — awesome_wotlk plugin implementation (64-bit, under development)
 - [`examples/README.md`](examples/README.md) — links to example addons built on the plugins
-- [`CHANGELOG.md`](CHANGELOG.md) — versions and changes (x86 loader 0.2.0, x64 loader 0.2.0, global_wtf plugin 0.2.0, mail_fix plugin 0.2.0, billy_fixes plugin 0.5.0, deep_trace plugin 0.4.0, crash_log plugin 0.3.0, wow_sqlite plugin 0.3.0, awesome_wotlk plugin 0.38.2-dev)
+- [`CHANGELOG.md`](CHANGELOG.md) — versions and changes (x86 loader 0.2.0, x64 loader 0.2.0, global_wtf plugin 0.2.0, mail_fix plugin 0.2.0, billy_fixes plugin 0.5.0, deep_trace plugin 0.5.0, crash_log plugin 0.4.0, wow_sqlite plugin 0.4.0, awesome_wotlk plugin 0.38.2-dev)
 
 ## Credits & license
 
